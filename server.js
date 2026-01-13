@@ -7,6 +7,7 @@ const cors = require('cors');
 const danhMucRoutes = require('./src/routes/danhMuc.routes');
 const sanPhamRoutes = require('./src/routes/sanPham.routes');
 const taiKhoanRoutes = require('./src/routes/taiKhoan.routes');
+const gioHangRoutes = require('./src/routes/gioHang.routes');
 
 const app = express();
 
@@ -31,6 +32,7 @@ mongoose
 app.use('/danh-muc', danhMucRoutes);
 app.use('/san-pham', sanPhamRoutes);
 app.use('/tai-khoan', taiKhoanRoutes);
+app.use('/gio-hang', gioHangRoutes);
 
 // Health check
 app.get('/', (req, res) => {
