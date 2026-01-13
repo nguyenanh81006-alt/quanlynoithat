@@ -3,6 +3,9 @@ import { AdminLayout } from './components/AdminLayout.jsx';
 import './components/AdminLayout.css';
 import { ProductTab } from './tabs/ProductTab.jsx';
 import { CategoryTab } from './tabs/CategoryTab.jsx';
+import { CustomerTab } from './tabs/CustomerTab.jsx';
+import { OrderTab } from './tabs/OrderTab.jsx';
+import { RefundTab } from './tabs/RefundTab.jsx';
 import { LoginPage } from './LoginPage.jsx';
 
 function OverviewTab() {
@@ -100,6 +103,12 @@ function App() {
     content = <ProductTab />;
   } else if (currentTab === 'Danh muc') {
     content = <CategoryTab />;
+  } else if (currentTab === 'Don hang') {
+    content = <OrderTab />;
+  } else if (currentTab === 'Hoan tra') {
+    content = <RefundTab />;
+  } else if (currentTab === 'Khach hang') {
+    content = <CustomerTab />;
   } else {
     content = (
       <div className="admin-panel">
