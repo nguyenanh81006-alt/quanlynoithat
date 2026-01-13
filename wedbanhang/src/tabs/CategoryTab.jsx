@@ -7,6 +7,7 @@ export function CategoryTab() {
   const [categories, setCategories] = useState([]);
   const [search, setSearch] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
+  const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState({ ten: '', moTa: '' });
   const [formError, setFormError] = useState('');
 
@@ -51,8 +52,12 @@ export function CategoryTab() {
         return;
       }
       const token = localStorage.getItem('adminToken');
-      const res = await fetch(`${API_BASE_URL}/admin/danh-muc`, {
-        method: 'POST',
+      const url = editingId
+        ? `${API_BASE_URL}/admin/danh-muc/${editingId}`
+        : `${API_BASE_URL}/admin/danh-muc`;
+      const method = editingId ? 'PATCH' : 'POST';
+      const res = await fetch(url, {
+        method,
         headers: {
           'Content-Type': 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -61,13 +66,19 @@ export function CategoryTab() {
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        throw new Error(data.message || `Them danh muc that bai (${res.status})`);
+        throw new Error(
+          data.message ||
+            `${editingId ? 'Cap nhat' : 'Them'} danh muc that bai (${res.status})`
+        );
       }
       setForm({ ten: '', moTa: '' });
+      setEditingId(null);
       setModalOpen(false);
       await reloadCategories();
     } catch (err) {
-      setFormError(err.message || 'Them danh muc that bai');
+      setFormError(
+        err.message || (editingId ? 'Cap nhat danh muc that bai' : 'Them danh muc that bai')
+      );
     }
   }
 
@@ -148,7 +159,12 @@ export function CategoryTab() {
                     <button
                       className="admin-header-btn"
                       style={{ marginRight: 4 }}
-                      onClick={() => alert('Chuc nang sua danh muc se duoc them sau')}
+                      onClick={() => {
+                        setForm({ ten: c.ten || '', moTa: c.moTa || '' });
+                        setEditingId(c.id);
+                        setFormError('');
+                        setModalOpen(true);
+                      }}
                     >
                       Sua
                     </button>
@@ -196,10 +212,16 @@ export function CategoryTab() {
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <div style={{ fontWeight: 600, fontSize: 16 }}>Them Danh Muc Moi</div>
+              <div style={{ fontWeight: 600, fontSize: 16 }}>
+                {editingId ? 'Sua Danh Muc' : 'Them Danh Muc Moi'}
+              </div>
               <button
                 type="button"
-                onClick={() => setModalOpen(false)}
+                onClick={() => {
+                  setModalOpen(false);
+                  setEditingId(null);
+                  setFormError('');
+                }}
                 style={{ border: 'none', background: 'transparent', fontSize: 18, cursor: 'pointer' }}
               >
                 ×
@@ -247,7 +269,7 @@ export function CategoryTab() {
                   className="admin-header-btn"
                   style={{ backgroundColor: '#111827', color: 'white' }}
                 >
-                  Them
+                  {editingId ? 'Cap nhat' : 'Them'}
                 </button>
               </div>
             </form>
