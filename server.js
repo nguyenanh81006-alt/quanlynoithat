@@ -1,0 +1,50 @@
+require('dotenv').config();
+const express = require('express');
+const mongoose = require('mongoose');
+const morgan = require('morgan');
+const cors = require('cors');
+
+const danhMucRoutes = require('./src/routes/danhMuc.routes');
+const sanPhamRoutes = require('./src/routes/sanPham.routes');
+
+const app = express();
+
+// Middleware chung
+app.use(cors());
+app.use(express.json());
+app.use(morgan('dev'));
+
+// Kết nối MongoDB
+const mongoUri = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/banhang';
+
+mongoose
+  .connect(mongoUri)
+  .then(() => {
+    console.log('MongoDB connected');
+  })
+  .catch((err) => {
+    console.error('MongoDB connection error:', err.message);
+  });
+
+// Routes
+app.use('/danh-muc', danhMucRoutes);
+app.use('/san-pham', sanPhamRoutes);
+
+// Health check
+app.get('/', (req, res) => {
+  res.json({ message: 'API ban hang ban ghe running' });
+});
+
+// Middleware xử lý lỗi đơn giản
+app.use((err, req, res, next) => {
+  console.error(err);
+  const status = err.status || 500;
+  res.status(status).json({
+    message: err.message || 'Internal server error',
+  });
+});
+
+const port = process.env.PORT || 4000;
+app.listen(port, () => {
+  console.log(`Server listening on port ${port}`);
+});
