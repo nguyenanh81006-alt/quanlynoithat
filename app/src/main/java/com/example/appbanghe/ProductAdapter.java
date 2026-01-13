@@ -68,14 +68,20 @@ public class ProductAdapter extends RecyclerView.Adapter<ProductAdapter.VH> {
         holder.tvName.setText(getString(item, "ten"));
         holder.tvPrice.setText(formatMoney(getLong(item, "gia")));
 
-        long stock = getLong(item, "ton");
+        long stock = getLong(item, "tonKho");
         if (stock == 0) {
             stock = getLong(item, "soLuongTon");
         }
         if (stock == 0) {
-            stock = getLong(item, "tonKho");
+            stock = getLong(item, "ton");
         }
-        holder.tvStock.setText("Còn " + stock);
+
+        if (stock > 0) {
+            holder.tvStock.setVisibility(View.VISIBLE);
+            holder.tvStock.setText("Còn " + stock);
+        } else {
+            holder.tvStock.setVisibility(View.GONE);
+        }
 
         String imageUrl = getString(item, "hinhDaiDien");
         if (imageUrl == null || imageUrl.trim().isEmpty()) {

@@ -21,10 +21,10 @@ public interface CartService {
     Call<JsonObject> addMatHang(@Body AddCartItemRequest body);
 
     @PATCH("gio-hang/mat-hang/{itemId}")
-    Call<JsonObject> updateMatHang(@Path("itemId") long itemId, @Body UpdateCartItemRequest body);
+    Call<JsonObject> updateMatHang(@Path("itemId") String itemId, @Body UpdateCartItemRequest body);
 
     @DELETE("gio-hang/mat-hang/{itemId}")
-    Call<JsonObject> deleteMatHang(@Path("itemId") long itemId);
+    Call<JsonObject> deleteMatHang(@Path("itemId") String itemId);
 
     @DELETE("gio-hang")
     Call<JsonObject> clearGioHang();

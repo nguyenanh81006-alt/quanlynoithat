@@ -88,6 +88,7 @@
         android:gravity="start|center_vertical"
         android:paddingHorizontal="14dp"
         android:text="Khách Hàng"
+
         android:textAllCaps="false"
         android:textColor="@color/text_primary" />
 
@@ -99,12 +100,13 @@
     <Button
         android:id="@+id/btn_menu_logout"
         android:layout_width="match_parent"
-        android:layout_height="48dp"
+        android:layout_height="50dp"
         android:backgroundTint="#E11D48"
         android:fontFamily="sans-serif-medium"
         android:gravity="center"
         android:text="Đăng Xuất"
         android:textAllCaps="false"
+       android:layout_marginBottom="50dp"
         android:textColor="@color/white" />
 
 </LinearLayout>

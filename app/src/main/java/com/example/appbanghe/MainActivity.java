@@ -9,6 +9,7 @@ import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
 import android.widget.ImageButton;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
@@ -21,8 +22,10 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.appbanghe.network.ApiClient;
+import com.example.appbanghe.network.dto.AddCartItemRequest;
 import com.example.appbanghe.network.SessionManager;
 import com.example.appbanghe.network.services.AccountService;
+import com.example.appbanghe.network.services.CartService;
 import com.example.appbanghe.network.services.CatalogService;
 import com.example.appbanghe.network.services.ProductService;
 import com.google.android.material.chip.Chip;
@@ -43,7 +46,9 @@ public class MainActivity extends AppCompatActivity {
     private RecyclerView rvProducts;
     private ProductAdapter adapter;
 
-    private Integer selectedCategoryId = null;
+    private TextView tvCartBadge;
+
+    private String selectedCategoryId = null;
     private String keyword = "";
     private int page = 1;
     private final int limit = 6;
@@ -65,16 +70,45 @@ public class MainActivity extends AppCompatActivity {
         etSearch = findViewById(R.id.et_search);
         chipGroup = findViewById(R.id.chip_group_categories);
         rvProducts = findViewById(R.id.rv_products);
+        tvCartBadge = findViewById(R.id.tv_cart_badge);
 
         adapter = new ProductAdapter(this, new ProductAdapter.Listener() {
             @Override
             public void onDetail(JsonObject item) {
-                Toast.makeText(MainActivity.this, "Xem chi tiết", Toast.LENGTH_SHORT).show();
+                String productId = getString(item, "id");
+                if (productId.isEmpty()) {
+                    Toast.makeText(MainActivity.this, "Không có id sản phẩm", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                Intent intent = new Intent(MainActivity.this, ProductDetailActivity.class);
+                intent.putExtra(ProductDetailActivity.EXTRA_PRODUCT_ID, productId);
+                startActivity(intent);
             }
 
             @Override
             public void onAddToCart(JsonObject item) {
-                Toast.makeText(MainActivity.this, "Thêm vào giỏ", Toast.LENGTH_SHORT).show();
+                String productId = getString(item, "id");
+                if (productId.isEmpty()) {
+                    Toast.makeText(MainActivity.this, "Không có id sản phẩm", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                CartService cartService = ApiClient.createService(MainActivity.this, CartService.class);
+                cartService.addMatHang(new AddCartItemRequest(productId, 1)).enqueue(new Callback<JsonObject>() {
+                    @Override
+                    public void onResponse(Call<JsonObject> call, Response<JsonObject> response) {
+                        if (!response.isSuccessful()) {
+                            Toast.makeText(MainActivity.this, "Thêm vào giỏ thất bại: HTTP " + response.code(), Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        Toast.makeText(MainActivity.this, "Đã thêm vào giỏ", Toast.LENGTH_SHORT).show();
+                        refreshCartBadge();
+                    }
+
+                    @Override
+                    public void onFailure(Call<JsonObject> call, Throwable t) {
+                        Toast.makeText(MainActivity.this, "Lỗi thêm giỏ: " + t.getMessage(), Toast.LENGTH_SHORT).show();
+                    }
+                });
             }
         });
 
@@ -106,13 +140,48 @@ public class MainActivity extends AppCompatActivity {
         refreshProducts();
     }
 
+    @Override
+    protected void onResume() {
+        super.onResume();
+        refreshCartBadge();
+    }
+
     private void setupDrawerActions() {
         ImageButton btnMenu = findViewById(R.id.btn_menu);
         btnMenu.setOnClickListener(v -> drawerLayout.openDrawer(findViewById(R.id.drawer_container)));
 
+        ImageButton btnCart = findViewById(R.id.btn_cart);
+        if (btnCart != null) {
+            btnCart.setOnClickListener(v -> startActivity(new Intent(MainActivity.this, CartActivity.class)));
+        }
+
         View close = findViewById(R.id.btn_close_drawer);
         if (close != null) {
             close.setOnClickListener(v -> drawerLayout.closeDrawer(findViewById(R.id.drawer_container)));
+        }
+
+        View orders = findViewById(R.id.btn_menu_orders);
+        if (orders != null) {
+            orders.setOnClickListener(v -> {
+                drawerLayout.closeDrawer(findViewById(R.id.drawer_container));
+                startActivity(new Intent(MainActivity.this, OrdersActivity.class));
+            });
+        }
+
+        View chat = findViewById(R.id.btn_menu_chat);
+        if (chat != null) {
+            chat.setOnClickListener(v -> {
+                drawerLayout.closeDrawer(findViewById(R.id.drawer_container));
+                startActivity(new Intent(MainActivity.this, ChatActivity.class));
+            });
+        }
+
+        View account = findViewById(R.id.btn_menu_account);
+        if (account != null) {
+            account.setOnClickListener(v -> {
+                drawerLayout.closeDrawer(findViewById(R.id.drawer_container));
+                startActivity(new Intent(MainActivity.this, AccountActivity.class));
+            });
         }
 
         View logout = findViewById(R.id.btn_menu_logout);
@@ -187,20 +256,28 @@ public class MainActivity extends AppCompatActivity {
                         continue;
                     }
                     JsonObject obj = el.getAsJsonObject();
-                    Integer id = getInt(obj, "id");
+                    String id = getString(obj, "id");
+                    if (id.isEmpty()) {
+                        Integer numericId = getInt(obj, "id");
+                        if (numericId != null) {
+                            id = String.valueOf(numericId);
+                        }
+                    }
                     String name = getString(obj, "ten");
                     if (name.isEmpty()) {
                         name = getString(obj, "name");
                     }
-                    if (id == null || name.isEmpty()) {
+                    if (id.isEmpty() || name.isEmpty()) {
                         continue;
                     }
+
+                    final String finalId = id;
 
                     Chip chip = new Chip(MainActivity.this);
                     chip.setText(name);
                     chip.setCheckable(true);
                     chip.setOnClickListener(v -> {
-                        selectedCategoryId = id;
+                        selectedCategoryId = finalId;
                         refreshProducts();
                     });
                     chipGroup.addView(chip);
@@ -322,6 +399,75 @@ public class MainActivity extends AppCompatActivity {
                 finish();
             }
         });
+    }
+
+    private void refreshCartBadge() {
+        CartService service = ApiClient.createService(this, CartService.class);
+        service.getGioHang().enqueue(new Callback<JsonObject>() {
+            @Override
+            public void onResponse(Call<JsonObject> call, Response<JsonObject> response) {
+                if (!response.isSuccessful() || response.body() == null) {
+                    setCartBadgeCount(0);
+                    return;
+                }
+
+                int count = extractCartCount(response.body());
+                setCartBadgeCount(count);
+            }
+
+            @Override
+            public void onFailure(Call<JsonObject> call, Throwable t) {
+                setCartBadgeCount(0);
+            }
+        });
+    }
+
+    private void setCartBadgeCount(int count) {
+        if (tvCartBadge == null) {
+            return;
+        }
+        if (count <= 0) {
+            tvCartBadge.setVisibility(View.GONE);
+            return;
+        }
+        tvCartBadge.setVisibility(View.VISIBLE);
+        tvCartBadge.setText(String.valueOf(Math.min(count, 99)));
+    }
+
+    private int extractCartCount(JsonObject body) {
+        JsonArray list = null;
+        if (body.has("danhSach") && body.get("danhSach").isJsonArray()) {
+            list = body.getAsJsonArray("danhSach");
+        } else if (body.has("items") && body.get("items").isJsonArray()) {
+            list = body.getAsJsonArray("items");
+        } else if (body.has("data") && body.get("data").isJsonObject()) {
+            JsonObject data = body.getAsJsonObject("data");
+            if (data.has("danhSach") && data.get("danhSach").isJsonArray()) {
+                list = data.getAsJsonArray("danhSach");
+            } else if (data.has("items") && data.get("items").isJsonArray()) {
+                list = data.getAsJsonArray("items");
+            }
+        }
+
+        if (list == null) {
+            return 0;
+        }
+
+        int total = 0;
+        for (int i = 0; i < list.size(); i++) {
+            JsonElement el = list.get(i);
+            if (el == null || !el.isJsonObject()) continue;
+            JsonObject it = el.getAsJsonObject();
+            Integer qty = getInt(it, "soLuong");
+            if (qty == null) {
+                qty = getInt(it, "qty");
+            }
+            if (qty == null) {
+                qty = getInt(it, "quantity");
+            }
+            total += qty == null ? 0 : Math.max(0, qty);
+        }
+        return total;
     }
 
     private static String getString(JsonObject obj, String key) {

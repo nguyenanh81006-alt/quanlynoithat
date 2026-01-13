@@ -48,13 +48,33 @@
                 android:layout_width="10dp"
                 android:layout_height="1dp" />
 
-            <ImageButton
-                android:id="@+id/btn_cart"
+            <FrameLayout
                 android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:background="@drawable/bg_input"
-                android:contentDescription="Cart"
-                android:src="@android:drawable/ic_menu_share" />
+                android:layout_height="40dp">
+
+                <ImageButton
+                    android:id="@+id/btn_cart"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:background="@drawable/bg_input"
+                    android:contentDescription="Cart"
+                    android:src="@android:drawable/ic_menu_share" />
+
+                <TextView
+                    android:id="@+id/tv_cart_badge"
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:layout_gravity="end|top"
+                    android:layout_marginTop="2dp"
+                    android:layout_marginEnd="2dp"
+                    android:background="#111827"
+                    android:gravity="center"
+                    android:text="0"
+                    android:textColor="@color/white"
+                    android:textSize="11sp"
+                    android:visibility="gone" />
+
+            </FrameLayout>
         </LinearLayout>
 
         <TextView
