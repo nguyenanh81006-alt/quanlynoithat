@@ -13,6 +13,8 @@ const thanhToanRoutes = require('./src/routes/thanhToan.routes');
 const chatRoutes = require('./src/routes/chat.routes');
 const adminSanPhamRoutes = require('./src/routes/adminSanPham.routes');
 const adminDonHangRoutes = require('./src/routes/adminDonHang.routes');
+const adminHoaDonRoutes = require('./src/routes/adminHoaDon.routes');
+const adminKhachHangRoutes = require('./src/routes/adminKhachHang.routes');
 
 const app = express();
 
@@ -43,6 +45,8 @@ app.use('/', thanhToanRoutes);
 app.use('/chat', chatRoutes);
 app.use('/', adminSanPhamRoutes);
 app.use('/', adminDonHangRoutes);
+app.use('/', adminHoaDonRoutes);
+app.use('/', adminKhachHangRoutes);
 
 // Health check
 app.get('/', (req, res) => {

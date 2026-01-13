@@ -1,0 +1,104 @@
+const mongoose = require('mongoose');
+const NguoiDung = require('../models/NguoiDung');
+
+// GET /admin/khach-hang?hoTen=&soDienThoai=&email=
+async function danhSachKhachHang(req, res, next) {
+  try {
+    const { hoTen, soDienThoai, email } = req.query;
+
+    const filter = { vai_tro: 'KHACH_HANG' };
+
+    if (hoTen && hoTen.trim()) {
+      filter.ho_ten = { $regex: new RegExp(hoTen.trim(), 'i') };
+    }
+    if (soDienThoai && soDienThoai.trim()) {
+      filter.so_dien_thoai = { $regex: new RegExp(soDienThoai.trim(), 'i') };
+    }
+    if (email && email.trim()) {
+      filter.email = { $regex: new RegExp(email.trim(), 'i') };
+    }
+
+    const list = await NguoiDung.find(filter).sort({ ngay_tao: -1 });
+
+    res.json(
+      list.map((u) => ({
+        id: u._id,
+        hoTen: u.ho_ten,
+        email: u.email,
+        soDienThoai: u.so_dien_thoai,
+        vaiTro: u.vai_tro,
+        trangThai: u.trang_thai,
+        ngayTao: u.ngay_tao,
+      }))
+    );
+  } catch (err) {
+    next(err);
+  }
+}
+
+// GET /admin/khach-hang/:userId
+async function chiTietKhachHang(req, res, next) {
+  try {
+    const { userId } = req.params;
+
+    if (!mongoose.isValidObjectId(userId)) {
+      return res.status(400).json({ message: 'userId khong hop le' });
+    }
+
+    const u = await NguoiDung.findById(userId).select('-mat_khau_hash');
+    if (!u) {
+      return res.status(404).json({ message: 'Khong tim thay khach hang' });
+    }
+
+    res.json({
+      id: u._id,
+      hoTen: u.ho_ten,
+      email: u.email,
+      soDienThoai: u.so_dien_thoai,
+      vaiTro: u.vai_tro,
+      trangThai: u.trang_thai,
+      ngayTao: u.ngay_tao,
+      ngayCapNhat: u.ngay_cap_nhat,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// PATCH /admin/khach-hang/:userId
+// Cho phép khoá/mở tài khoản hoặc đổi vai trò nếu cần
+async function capNhatKhachHang(req, res, next) {
+  try {
+    const { userId } = req.params;
+    const { trangThai, vaiTro } = req.body;
+
+    if (!mongoose.isValidObjectId(userId)) {
+      return res.status(400).json({ message: 'userId khong hop le' });
+    }
+
+    const update = {};
+    if (trangThai !== undefined) update.trang_thai = trangThai;
+    if (vaiTro !== undefined) update.vai_tro = vaiTro; // ADMIN hoặc KHACH_HANG
+
+    if (Object.keys(update).length === 0) {
+      return res.status(400).json({ message: 'Khong co truong nao de cap nhat' });
+    }
+
+    update.ngay_cap_nhat = new Date();
+
+    const u = await NguoiDung.findByIdAndUpdate(userId, update, { new: true });
+    if (!u) {
+      return res.status(404).json({ message: 'Khong tim thay khach hang' });
+    }
+
+    res.json({ message: 'Cap nhat khach hang thanh cong' });
+  } catch (err) {
+    next(err);
+  }
+}
+
+module.exports = {
+  danhSachKhachHang,
+  chiTietKhachHang,
+  capNhatKhachHang,
+};
