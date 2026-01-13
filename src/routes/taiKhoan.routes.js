@@ -4,6 +4,8 @@ const {
   dangNhap,
   dangXuat,
   thongTinTaiKhoan,
+  capNhatTaiKhoan,
+  doiMatKhau,
 } = require('../controllers/taiKhoan.controller');
 const { requireAuth, attachCurrentUser } = require('../middleware/auth');
 
@@ -20,5 +22,11 @@ router.post('/dang-xuat', requireAuth, dangXuat);
 
 // Lấy thông tin tài khoản đang đăng nhập
 router.get('/toi', requireAuth, attachCurrentUser, thongTinTaiKhoan);
+
+// Khách cập nhật thông tin cá nhân (họ tên, số điện thoại)
+router.patch('/toi', requireAuth, attachCurrentUser, capNhatTaiKhoan);
+
+// Khách đổi mật khẩu
+router.post('/doi-mat-khau', requireAuth, attachCurrentUser, doiMatKhau);
 
 module.exports = router;

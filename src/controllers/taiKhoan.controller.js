@@ -38,6 +38,91 @@ async function dangKy(req, res, next) {
   }
 }
 
+// PATCH /tai-khoan/toi
+// Khach hang tu cap nhat ho ten, so dien thoai (KHONG duoc doi email o day)
+async function capNhatTaiKhoan(req, res, next) {
+  try {
+    const current = req.currentUser;
+    if (!current) {
+      return res.status(401).json({ message: 'Chua dang nhap' });
+    }
+
+    const { hoTen, soDienThoai, diaChi } = req.body;
+
+    const user = await NguoiDung.findById(current._id);
+    if (!user) {
+      return res.status(404).json({ message: 'Khong tim thay tai khoan' });
+    }
+
+    if (typeof hoTen === 'string' && hoTen.trim() !== '') {
+      user.ho_ten = hoTen.trim();
+    }
+    if (typeof soDienThoai === 'string') {
+      user.so_dien_thoai = soDienThoai.trim();
+    }
+    if (typeof diaChi === 'string') {
+      user.dia_chi = diaChi.trim();
+    }
+    user.ngay_cap_nhat = new Date();
+
+    await user.save();
+
+    res.json({
+      id: user._id,
+      hoTen: user.ho_ten,
+      email: user.email,
+      soDienThoai: user.so_dien_thoai,
+      diaChi: user.dia_chi || '',
+      vaiTro: user.vai_tro,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+// POST /tai-khoan/doi-mat-khau
+// Body: { matKhauCu, matKhauMoi, xacNhanMatKhau }
+async function doiMatKhau(req, res, next) {
+  try {
+    const current = req.currentUser;
+    if (!current) {
+      return res.status(401).json({ message: 'Chua dang nhap' });
+    }
+
+    const { matKhauCu, matKhauMoi, xacNhanMatKhau } = req.body;
+    if (!matKhauCu || !matKhauMoi || !xacNhanMatKhau) {
+      return res
+        .status(400)
+        .json({ message: 'matKhauCu, matKhauMoi, xacNhanMatKhau la bat buoc' });
+    }
+    if (matKhauMoi.length < 6) {
+      return res.status(400).json({ message: 'Mat khau moi phai it nhat 6 ky tu' });
+    }
+
+    if (matKhauMoi !== xacNhanMatKhau) {
+      return res.status(400).json({ message: 'Xac nhan mat khau khong khop' });
+    }
+
+    const user = await NguoiDung.findById(current._id);
+    if (!user) {
+      return res.status(404).json({ message: 'Khong tim thay tai khoan' });
+    }
+
+    const match = await bcrypt.compare(matKhauCu, user.mat_khau_hash);
+    if (!match) {
+      return res.status(400).json({ message: 'Mat khau cu khong dung' });
+    }
+
+    user.mat_khau_hash = await bcrypt.hash(matKhauMoi, 10);
+    user.ngay_cap_nhat = new Date();
+    await user.save();
+
+    res.json({ message: 'Doi mat khau thanh cong' });
+  } catch (err) {
+    next(err);
+  }
+}
+
 // POST /tai-khoan/dang-nhap
 async function dangNhap(req, res, next) {
   try {
@@ -115,4 +200,6 @@ module.exports = {
   dangNhap,
   dangXuat,
   thongTinTaiKhoan,
+  capNhatTaiKhoan,
+  doiMatKhau,
 };
