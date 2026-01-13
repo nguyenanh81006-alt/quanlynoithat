@@ -3,6 +3,7 @@ const {
   danhSachHoaDon,
   chiTietHoaDon,
   danhDauXuatHoaDon,
+  xoaHoaDon,
 } = require('../controllers/adminHoaDon.controller');
 const { requireAuth, requireRole } = require('../middleware/auth');
 
