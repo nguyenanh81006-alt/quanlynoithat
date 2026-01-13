@@ -1,9 +1,11 @@
 package com.example.appbanghe;
 
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -24,6 +26,11 @@ import retrofit2.Response;
 
 public class AuthActivity extends AppCompatActivity {
 
+    private static final String REMEMBER_PREFS = "remember_login";
+    private static final String KEY_REMEMBER = "remember";
+    private static final String KEY_REMEMBER_EMAIL = "email";
+    private static final String KEY_REMEMBER_PASSWORD = "password";
+
     private View tabLogin;
     private View tabRegister;
     private TextView tabLoginText;
@@ -37,6 +44,9 @@ public class AuthActivity extends AppCompatActivity {
 
     private TextInputEditText emailInput;
     private TextInputEditText passwordInput;
+
+    private View rememberContainer;
+    private CheckBox rememberCheckBox;
 
     private Button primaryButton;
 
@@ -61,6 +71,11 @@ public class AuthActivity extends AppCompatActivity {
 
         emailInput = findViewById(R.id.input_email);
         passwordInput = findViewById(R.id.input_password);
+
+        rememberContainer = findViewById(R.id.remember_container);
+        rememberCheckBox = findViewById(R.id.checkbox_remember);
+
+        restoreRememberedCredentials();
 
         primaryButton = findViewById(R.id.primary_button);
 
@@ -97,6 +112,9 @@ public class AuthActivity extends AppCompatActivity {
 
         fullNameContainer.setVisibility(login ? View.GONE : View.VISIBLE);
         phoneContainer.setVisibility(login ? View.GONE : View.VISIBLE);
+        if (rememberContainer != null) {
+            rememberContainer.setVisibility(login ? View.VISIBLE : View.GONE);
+        }
         primaryButton.setText(login ? "Đăng Nhập" : "Đăng Ký");
 
         if (login) {
@@ -254,6 +272,12 @@ public class AuthActivity extends AppCompatActivity {
                     new SessionManager(AuthActivity.this).setToken(token);
                 }
 
+                if (rememberCheckBox != null && rememberCheckBox.isChecked()) {
+                    persistRememberedCredentials(email, password, true);
+                } else {
+                    persistRememberedCredentials("", "", false);
+                }
+
                 Toast.makeText(AuthActivity.this, "Đăng nhập thành công", Toast.LENGTH_SHORT).show();
                 startActivity(new Intent(AuthActivity.this, MainActivity.class));
                 finish();
@@ -264,6 +288,33 @@ public class AuthActivity extends AppCompatActivity {
                 Toast.makeText(AuthActivity.this, "Đăng nhập lỗi: " + t.getMessage(), Toast.LENGTH_SHORT).show();
             }
         });
+    }
+
+    private void restoreRememberedCredentials() {
+        SharedPreferences prefs = getSharedPreferences(REMEMBER_PREFS, MODE_PRIVATE);
+        boolean remember = prefs.getBoolean(KEY_REMEMBER, false);
+        if (rememberCheckBox != null) {
+            rememberCheckBox.setChecked(remember);
+        }
+        if (remember) {
+            String email = prefs.getString(KEY_REMEMBER_EMAIL, "");
+            String password = prefs.getString(KEY_REMEMBER_PASSWORD, "");
+            if (emailInput != null) {
+                emailInput.setText(email);
+            }
+            if (passwordInput != null) {
+                passwordInput.setText(password);
+            }
+        }
+    }
+
+    private void persistRememberedCredentials(String email, String password, boolean remember) {
+        SharedPreferences prefs = getSharedPreferences(REMEMBER_PREFS, MODE_PRIVATE);
+        prefs.edit()
+                .putBoolean(KEY_REMEMBER, remember)
+                .putString(KEY_REMEMBER_EMAIL, remember ? email : "")
+                .putString(KEY_REMEMBER_PASSWORD, remember ? password : "")
+                .apply();
     }
 
     private boolean isValidEmail(String email) {

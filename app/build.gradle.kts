@@ -44,6 +44,8 @@ dependencies {
     implementation(libs.okhttp.logging)
     implementation(libs.okhttp.urlconnection)
     implementation(libs.gson)
+    implementation(libs.glide)
+    annotationProcessor(libs.glide.compiler)
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.ext.junit)
