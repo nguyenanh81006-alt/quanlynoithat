@@ -1,6 +1,55 @@
 const mongoose = require('mongoose');
 const SanPham = require('../models/SanPham');
 
+// GET /admin/san-pham
+// Danh sách sản phẩm cho admin (trả đầy đủ thông tin, có hỗ trợ tìm kiếm)
+async function danhSachSanPhamAdmin(req, res, next) {
+  try {
+    const { tuKhoa, danhMucId } = req.query;
+
+    const filter = {};
+    if (danhMucId && mongoose.isValidObjectId(danhMucId)) {
+      filter.danh_muc_id = danhMucId;
+    }
+    if (tuKhoa && tuKhoa.trim() !== '') {
+      const regex = new RegExp(tuKhoa.trim(), 'i');
+      filter.ten = regex;
+    }
+
+    const list = await SanPham.find(filter).populate('danh_muc_id');
+
+    const result = list.map((sp) => ({
+      id: sp._id,
+      ten: sp.ten,
+      gia: sp.gia,
+      kichThuoc: sp.kich_thuoc
+        ? {
+            dai_cm: sp.kich_thuoc.dai_cm,
+            rong_cm: sp.kich_thuoc.rong_cm,
+            cao_cm: sp.kich_thuoc.cao_cm,
+          }
+        : undefined,
+      chatLieu: sp.chat_lieu,
+      moTa: sp.mo_ta,
+      hinhAnh: sp.hinh_anh || [],
+      hinhDaiDien: sp.hinh_dai_dien,
+      tonKho: sp.ton_kho,
+      trangThai: sp.trang_thai,
+      danhMuc: sp.danh_muc_id
+        ? {
+            id: sp.danh_muc_id._id,
+            ten: sp.danh_muc_id.ten,
+            slug: sp.danh_muc_id.slug,
+          }
+        : null,
+    }));
+
+    res.json(result);
+  } catch (err) {
+    next(err);
+  }
+}
+
 // POST /admin/san-pham
 async function taoSanPham(req, res, next) {
   try {
@@ -175,6 +224,7 @@ async function xoaHinhAnh(req, res, next) {
 }
 
 module.exports = {
+  danhSachSanPhamAdmin,
   taoSanPham,
   capNhatSanPham,
   xoaSanPham,

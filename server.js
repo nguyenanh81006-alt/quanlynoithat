@@ -11,9 +11,11 @@ const gioHangRoutes = require('./src/routes/gioHang.routes');
 const donHangRoutes = require('./src/routes/donHang.routes');
 const thanhToanRoutes = require('./src/routes/thanhToan.routes');
 const chatRoutes = require('./src/routes/chat.routes');
+const danhGiaRoutes = require('./src/routes/danhGia.routes');
 const adminSanPhamRoutes = require('./src/routes/adminSanPham.routes');
 const adminDonHangRoutes = require('./src/routes/adminDonHang.routes');
 const adminHoaDonRoutes = require('./src/routes/adminHoaDon.routes');
+const adminDanhMucRoutes = require('./src/routes/adminDanhMuc.routes');
 const adminKhachHangRoutes = require('./src/routes/adminKhachHang.routes');
 const adminChatRoutes = require('./src/routes/adminChat.routes');
 
@@ -44,9 +46,11 @@ app.use('/gio-hang', gioHangRoutes);
 app.use('/don-hang', donHangRoutes);
 app.use('/', thanhToanRoutes);
 app.use('/chat', chatRoutes);
+app.use('/', danhGiaRoutes);
 app.use('/', adminSanPhamRoutes);
 app.use('/', adminDonHangRoutes);
-app.use('/', adminHoaDonRoutes);
+app.use(adminHoaDonRoutes);
+app.use(adminDanhMucRoutes);
 app.use('/', adminKhachHangRoutes);
 app.use('/', adminChatRoutes);
 

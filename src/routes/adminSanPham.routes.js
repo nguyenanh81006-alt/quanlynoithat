@@ -1,5 +1,6 @@
 const express = require('express');
 const {
+  danhSachSanPhamAdmin,
   taoSanPham,
   capNhatSanPham,
   xoaSanPham,
@@ -11,6 +12,9 @@ const { requireAuth, requireRole } = require('../middleware/auth');
 const router = express.Router();
 
 // Chỉ ADMIN được dùng các route này
+
+// Danh sách sản phẩm
+router.get('/admin/san-pham', requireAuth, requireRole('ADMIN'), danhSachSanPhamAdmin);
 
 // Thêm sản phẩm mới
 router.post('/admin/san-pham', requireAuth, requireRole('ADMIN'), taoSanPham);
