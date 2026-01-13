@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { AdminLayout } from './components/AdminLayout.jsx';
 import './components/AdminLayout.css';
 import { ProductTab } from './tabs/ProductTab.jsx';
+import { CategoryTab } from './tabs/CategoryTab.jsx';
 import { LoginPage } from './LoginPage.jsx';
 
 function OverviewTab() {
@@ -97,6 +98,8 @@ function App() {
     content = <OverviewTab />;
   } else if (currentTab === 'San pham') {
     content = <ProductTab />;
+  } else if (currentTab === 'Danh muc') {
+    content = <CategoryTab />;
   } else {
     content = (
       <div className="admin-panel">
