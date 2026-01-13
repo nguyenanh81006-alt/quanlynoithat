@@ -11,6 +11,7 @@ const gioHangRoutes = require('./src/routes/gioHang.routes');
 const donHangRoutes = require('./src/routes/donHang.routes');
 const thanhToanRoutes = require('./src/routes/thanhToan.routes');
 const chatRoutes = require('./src/routes/chat.routes');
+const adminSanPhamRoutes = require('./src/routes/adminSanPham.routes');
 
 const app = express();
 
@@ -39,6 +40,7 @@ app.use('/gio-hang', gioHangRoutes);
 app.use('/don-hang', donHangRoutes);
 app.use('/', thanhToanRoutes);
 app.use('/chat', chatRoutes);
+app.use('/', adminSanPhamRoutes);
 
 // Health check
 app.get('/', (req, res) => {
