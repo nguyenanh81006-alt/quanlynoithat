@@ -11,14 +11,25 @@ const TABS = [
   'Tin nhan',
 ];
 
-export function AdminLayout({ currentTab, onChangeTab, children }) {
+export function AdminLayout({ currentTab, onChangeTab, user, onLogout, children }) {
   return (
     <div className="admin-root">
       <header className="admin-header">
         <div className="admin-logo">Shop Ban Ghe</div>
         <div className="admin-header-right">
           <button className="admin-header-btn">Quan tri</button>
-          <div className="admin-header-user">Quan tri vien</div>
+          <div className="admin-header-user">
+            {user?.hoTen || 'Quan tri vien'}
+          </div>
+          {onLogout && (
+            <button
+              className="admin-header-btn"
+              style={{ backgroundColor: '#fee2e2', color: '#b91c1c' }}
+              onClick={onLogout}
+            >
+              Dang xuat
+            </button>
+          )}
         </div>
       </header>
       <main className="admin-main">

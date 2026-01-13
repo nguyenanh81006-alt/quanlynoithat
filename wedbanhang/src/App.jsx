@@ -1,6 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AdminLayout } from './components/AdminLayout.jsx';
 import './components/AdminLayout.css';
+import { ProductTab } from './tabs/ProductTab.jsx';
+import { LoginPage } from './LoginPage.jsx';
 
 function OverviewTab() {
   return (
@@ -56,10 +58,45 @@ function OverviewTab() {
 
 function App() {
   const [currentTab, setCurrentTab] = useState('Tong quan');
+  const [auth, setAuth] = useState(() => {
+    const token = localStorage.getItem('adminToken');
+    const userStr = localStorage.getItem('adminUser');
+    if (token && userStr) {
+      try {
+        const user = JSON.parse(userStr);
+        return { token, user };
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  });
+
+  useEffect(() => {
+    // simple sync if needed in future
+  }, []);
+
+  function handleLoginSuccess(token, user) {
+    localStorage.setItem('adminToken', token);
+    localStorage.setItem('adminUser', JSON.stringify(user));
+    setAuth({ token, user });
+  }
+
+  function handleLogout() {
+    localStorage.removeItem('adminToken');
+    localStorage.removeItem('adminUser');
+    setAuth(null);
+  }
+
+  if (!auth) {
+    return <LoginPage onLoginSuccess={handleLoginSuccess} />;
+  }
 
   let content = null;
   if (currentTab === 'Tong quan') {
     content = <OverviewTab />;
+  } else if (currentTab === 'San pham') {
+    content = <ProductTab />;
   } else {
     content = (
       <div className="admin-panel">
@@ -72,7 +109,12 @@ function App() {
   }
 
   return (
-    <AdminLayout currentTab={currentTab} onChangeTab={setCurrentTab}>
+    <AdminLayout
+      currentTab={currentTab}
+      onChangeTab={setCurrentTab}
+      user={auth.user}
+      onLogout={handleLogout}
+    >
       {content}
     </AdminLayout>
   );
