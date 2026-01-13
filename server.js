@@ -8,6 +8,7 @@ const danhMucRoutes = require('./src/routes/danhMuc.routes');
 const sanPhamRoutes = require('./src/routes/sanPham.routes');
 const taiKhoanRoutes = require('./src/routes/taiKhoan.routes');
 const gioHangRoutes = require('./src/routes/gioHang.routes');
+const donHangRoutes = require('./src/routes/donHang.routes');
 
 const app = express();
 
@@ -33,6 +34,7 @@ app.use('/danh-muc', danhMucRoutes);
 app.use('/san-pham', sanPhamRoutes);
 app.use('/tai-khoan', taiKhoanRoutes);
 app.use('/gio-hang', gioHangRoutes);
+app.use('/don-hang', donHangRoutes);
 
 // Health check
 app.get('/', (req, res) => {
