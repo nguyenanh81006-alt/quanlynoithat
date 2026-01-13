@@ -1,0 +1,42 @@
+import React from 'react';
+import './AdminLayout.css';
+
+const TABS = [
+  'Tong quan',
+  'San pham',
+  'Danh muc',
+  'Don hang',
+  'Hoan tra',
+  'Khach hang',
+  'Tin nhan',
+];
+
+export function AdminLayout({ currentTab, onChangeTab, children }) {
+  return (
+    <div className="admin-root">
+      <header className="admin-header">
+        <div className="admin-logo">Shop Ban Ghe</div>
+        <div className="admin-header-right">
+          <button className="admin-header-btn">Quan tri</button>
+          <div className="admin-header-user">Quan tri vien</div>
+        </div>
+      </header>
+      <main className="admin-main">
+        <div className="admin-tabs">
+          {TABS.map((tab) => (
+            <button
+              key={tab}
+              className={
+                'admin-tab-item' + (currentTab === tab ? ' admin-tab-item--active' : '')
+              }
+              onClick={() => onChangeTab(tab)}
+            >
+              {tab}
+            </button>
+          ))}
+        </div>
+        <div className="admin-content">{children}</div>
+      </main>
+    </div>
+  );
+}

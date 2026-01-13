@@ -1,0 +1,81 @@
+import { useState } from 'react';
+import { AdminLayout } from './components/AdminLayout.jsx';
+import './components/AdminLayout.css';
+
+function OverviewTab() {
+  return (
+    <div>
+      <div className="admin-cards-grid">
+        <div className="admin-card">
+          <div className="admin-card-title">Tong doanh thu</div>
+          <div className="admin-card-value">0 đ</div>
+        </div>
+        <div className="admin-card">
+          <div className="admin-card-title">Don hang</div>
+          <div className="admin-card-value">0</div>
+        </div>
+        <div className="admin-card">
+          <div className="admin-card-title">San pham</div>
+          <div className="admin-card-value">0</div>
+        </div>
+        <div className="admin-card">
+          <div className="admin-card-title">Khach hang</div>
+          <div className="admin-card-value">0</div>
+        </div>
+      </div>
+
+      <div className="admin-grid-2">
+        <div className="admin-panel">
+          <div className="admin-panel-title">Doanh thu 6 thang gan nhat</div>
+          <div className="admin-panel-placeholder">Bieu do se hien thi o day</div>
+        </div>
+        <div className="admin-panel">
+          <div className="admin-panel-title">Doanh thu theo danh muc</div>
+          <div className="admin-panel-placeholder">Bieu do se hien thi o day</div>
+        </div>
+      </div>
+
+      <div className="admin-grid-2" style={{ marginTop: 12 }}>
+        <div className="admin-panel">
+          <div className="admin-panel-title">Phan bo trang thai don hang</div>
+          <div className="admin-panel-placeholder">Bieu do se hien thi o day</div>
+        </div>
+        <div className="admin-panel">
+          <div className="admin-panel-title">Thong ke nhanh</div>
+          <div className="admin-panel-placeholder">
+            Don hang trung binh: 0 đ
+            <br />Ti le hoan thanh: 0%
+            <br />Don dang xu ly: 0 don
+            <br />Dang giao hang: 0 don
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function App() {
+  const [currentTab, setCurrentTab] = useState('Tong quan');
+
+  let content = null;
+  if (currentTab === 'Tong quan') {
+    content = <OverviewTab />;
+  } else {
+    content = (
+      <div className="admin-panel">
+        <div className="admin-panel-title">{currentTab}</div>
+        <div className="admin-panel-placeholder">
+          Man hinh nay se duoc hoan thien o buoc tiep theo.
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <AdminLayout currentTab={currentTab} onChangeTab={setCurrentTab}>
+      {content}
+    </AdminLayout>
+  );
+}
+
+export default App;
