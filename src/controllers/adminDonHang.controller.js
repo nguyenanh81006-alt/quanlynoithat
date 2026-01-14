@@ -1,15 +1,25 @@
 const mongoose = require('mongoose');
 const DonHang = require('../models/DonHang');
 const ThanhToan = require('../models/ThanhToan');
+const SanPham = require('../models/SanPham');
 
-// GET /admin/don-hang?trangThai=&tuNgay=&denNgay=&tuKhoa=
+// GET /admin/don-hang?trangThai=&tuNgay=&denNgay=&tuKhoa=&phuongThuc=&trangThaiThanhToan=&danhMucId=
 async function danhSachDonHang(req, res, next) {
   try {
-    const { trangThai, tuNgay, denNgay, tuKhoa } = req.query;
+    const { trangThai, tuNgay, denNgay, tuKhoa, phuongThuc, trangThaiThanhToan, danhMucId } =
+      req.query;
     const filter = {};
 
     if (trangThai) {
       filter.trang_thai_don_hang = trangThai;
+    }
+
+    if (phuongThuc) {
+      filter.phuong_thuc_thanh_toan = phuongThuc;
+    }
+
+    if (trangThaiThanhToan) {
+      filter.trang_thai_thanh_toan = trangThaiThanhToan;
     }
 
     // Lọc theo ngày tạo đơn
@@ -36,9 +46,22 @@ async function danhSachDonHang(req, res, next) {
       if (endDate) filter.ngay_tao.$lt = endDate;
     }
 
+    // Neu co loc theo danh muc san pham, can tim danh sach san pham thuoc danh muc do
+    if (danhMucId && mongoose.isValidObjectId(danhMucId)) {
+      const sanPhams = await SanPham.find({ danh_muc_id: danhMucId }).select('_id');
+      const ids = sanPhams.map((sp) => sp._id);
+      if (ids.length > 0) {
+        filter['items.san_pham_id'] = { $in: ids };
+      } else {
+        // Khong co san pham nao trong danh muc -> tra ve danh sach rong
+        return res.json([]);
+      }
+    }
+
     let list = await DonHang.find(filter)
       .sort({ ngay_tao: -1 })
-      .populate('nguoi_dung_id', 'ho_ten email so_dien_thoai');
+      .populate('nguoi_dung_id', 'ho_ten email so_dien_thoai')
+      .populate('items.san_pham_id', 'ten');
 
     // Tìm kiếm theo tuKhoa ở mức JS (id đơn hoặc thông tin khách)
     if (tuKhoa && tuKhoa.trim()) {
@@ -59,23 +82,85 @@ async function danhSachDonHang(req, res, next) {
     }
 
     res.json(
-      list.map((d) => ({
-        id: d._id,
-        khachHang: d.nguoi_dung_id
-          ? {
-              id: d.nguoi_dung_id._id,
-              hoTen: d.nguoi_dung_id.ho_ten,
-              email: d.nguoi_dung_id.email,
-              soDienThoai: d.nguoi_dung_id.so_dien_thoai,
-            }
-          : null,
-        tongTien: d.tong_tien,
-        trangThaiDonHang: d.trang_thai_don_hang,
-        trangThaiThanhToan: d.trang_thai_thanh_toan,
-        phuongThucThanhToan: d.phuong_thuc_thanh_toan,
-        ngayTao: d.ngay_tao,
-      }))
+      list.map((d) => {
+        let muaHang = '';
+        if (Array.isArray(d.items) && d.items.length > 0) {
+          const first = d.items[0];
+          const ten = first.san_pham_id?.ten || 'San pham';
+          const soLuong = first.so_luong || 0;
+          if (d.items.length === 1) {
+            muaHang = `${ten} x${soLuong}`;
+          } else {
+            muaHang = `${ten} x${soLuong} + ${d.items.length - 1} sp khac`;
+          }
+        }
+
+        return {
+          id: d._id,
+          khachHang: d.nguoi_dung_id
+            ? {
+                id: d.nguoi_dung_id._id,
+                hoTen: d.nguoi_dung_id.ho_ten,
+                email: d.nguoi_dung_id.email,
+                soDienThoai: d.nguoi_dung_id.so_dien_thoai,
+              }
+            : null,
+          tongTien: d.tong_tien,
+          trangThaiDonHang: d.trang_thai_don_hang,
+          trangThaiThanhToan: d.trang_thai_thanh_toan,
+          phuongThucThanhToan: d.phuong_thuc_thanh_toan,
+          ngayTao: d.ngay_tao,
+          muaHang,
+        };
+      })
     );
+  } catch (err) {
+    next(err);
+  }
+}
+
+// GET /admin/don-hang/:orderId
+// Chi tiet don hang cho admin
+async function chiTietDonHangAdmin(req, res, next) {
+  try {
+    const { orderId } = req.params;
+
+    if (!mongoose.isValidObjectId(orderId)) {
+      return res.status(400).json({ message: 'orderId khong hop le' });
+    }
+
+    const donHang = await DonHang.findById(orderId)
+      .populate('nguoi_dung_id', 'ho_ten email so_dien_thoai')
+      .populate('items.san_pham_id', 'ten');
+
+    if (!donHang) {
+      return res.status(404).json({ message: 'Khong tim thay don hang' });
+    }
+
+    res.json({
+      id: donHang._id,
+      khachHang: donHang.nguoi_dung_id
+        ? {
+            id: donHang.nguoi_dung_id._id,
+            hoTen: donHang.nguoi_dung_id.ho_ten,
+            email: donHang.nguoi_dung_id.email,
+            soDienThoai: donHang.nguoi_dung_id.so_dien_thoai,
+          }
+        : null,
+      diaChiGiaoHang: donHang.dia_chi_giao_hang,
+      ghiChu: donHang.ghi_chu,
+      phuongThucThanhToan: donHang.phuong_thuc_thanh_toan,
+      trangThaiDonHang: donHang.trang_thai_don_hang,
+      trangThaiThanhToan: donHang.trang_thai_thanh_toan,
+      tongTien: donHang.tong_tien,
+      ngayTao: donHang.ngay_tao,
+      items: donHang.items.map((it) => ({
+        sanPhamId: it.san_pham_id?._id || it.san_pham_id,
+        tenSanPham: it.san_pham_id?.ten,
+        soLuong: it.so_luong,
+        donGia: it.don_gia,
+      })),
+    });
   } catch (err) {
     next(err);
   }
@@ -179,6 +264,7 @@ async function hoanDon(req, res, next) {
 
 module.exports = {
   danhSachDonHang,
+  chiTietDonHangAdmin,
   capNhatTrangThaiDonHang,
   hoanDon,
 };

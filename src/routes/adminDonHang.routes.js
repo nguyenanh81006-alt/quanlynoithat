@@ -1,6 +1,7 @@
 const express = require('express');
 const {
   danhSachDonHang,
+  chiTietDonHangAdmin,
   capNhatTrangThaiDonHang,
   hoanDon,
 } = require('../controllers/adminDonHang.controller');
@@ -10,6 +11,9 @@ const router = express.Router();
 
 // Danh sách đơn hàng (lọc theo trạng thái nếu có)
 router.get('/admin/don-hang', requireAuth, requireRole('ADMIN'), danhSachDonHang);
+
+// Chi tiết đơn hàng cho admin
+router.get('/admin/don-hang/:orderId', requireAuth, requireRole('ADMIN'), chiTietDonHangAdmin);
 
 // Cập nhật trạng thái đơn hàng
 router.patch(
