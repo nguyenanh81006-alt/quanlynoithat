@@ -35,6 +35,19 @@
   font-size: 13px;
 }
 
+/* Nút Quan tri phong cách "nha vua" */
+.admin-header-btn--king {
+  border: 1px solid #fbbf24;
+  background: linear-gradient(135deg, #fefce8, #fef3c7);
+  color: #92400e;
+  box-shadow: 0 2px 6px rgba(180, 83, 9, 0.25);
+  font-weight: 600;
+}
+
+.admin-header-btn--king:hover {
+  background: linear-gradient(135deg, #fef3c7, #fde68a);
+}
+
 .admin-header-user {
   font-size: 13px;
   color: #555;

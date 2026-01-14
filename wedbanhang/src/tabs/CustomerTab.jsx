@@ -30,6 +30,7 @@ export function CustomerTab() {
             'Content-Type': 'application/json',
             ...(token ? { Authorization: `Bearer ${token}` } : {}),
           },
+          cache: 'no-store',
         }
       );
 
@@ -45,6 +46,12 @@ export function CustomerTab() {
       setLoading(false);
     }
   }
+
+  function formatCurrency(v) {
+    if (typeof v !== 'number') return '0đ';
+    return `${v.toLocaleString('vi-VN')} đ`;
+  }
+
 
   useEffect(() => {
     fetchCustomers();
@@ -64,6 +71,7 @@ export function CustomerTab() {
           'Content-Type': 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
+        cache: 'no-store',
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
@@ -156,6 +164,12 @@ export function CustomerTab() {
                 <th style={{ textAlign: 'left', padding: '8px 10px', borderBottom: '1px solid #e5e5e5' }}>Ho ten</th>
                 <th style={{ textAlign: 'left', padding: '8px 10px', borderBottom: '1px solid #e5e5e5' }}>Email</th>
                 <th style={{ textAlign: 'left', padding: '8px 10px', borderBottom: '1px solid #e5e5e5' }}>So dien thoai</th>
+                <th style={{ textAlign: 'right', padding: '8px 10px', borderBottom: '1px solid #e5e5e5', width: 90 }}>
+                  So don hang
+                </th>
+                <th style={{ textAlign: 'right', padding: '8px 10px', borderBottom: '1px solid #e5e5e5', width: 120 }}>
+                  Tong chi tieu
+                </th>
                 <th style={{ textAlign: 'center', padding: '8px 10px', borderBottom: '1px solid #e5e5e5', width: 120 }}>
                   Trang thai
                 </th>
@@ -170,6 +184,12 @@ export function CustomerTab() {
                   <td style={{ padding: '8px 10px', borderBottom: '1px solid #f3f4f6' }}>{c.hoTen}</td>
                   <td style={{ padding: '8px 10px', borderBottom: '1px solid #f3f4f6' }}>{c.email}</td>
                   <td style={{ padding: '8px 10px', borderBottom: '1px solid #f3f4f6' }}>{c.soDienThoai || '-'}</td>
+                  <td style={{ padding: '8px 10px', borderBottom: '1px solid #f3f4f6', textAlign: 'right' }}>
+                    {c.soDonHang ?? 0}
+                  </td>
+                  <td style={{ padding: '8px 10px', borderBottom: '1px solid #f3f4f6', textAlign: 'right' }}>
+                    {formatCurrency(c.tongChiTieu || 0)}
+                  </td>
                   <td style={{ padding: '8px 10px', borderBottom: '1px solid #f3f4f6', textAlign: 'center' }}>
                     <span
                       style={{
@@ -205,7 +225,7 @@ export function CustomerTab() {
               {customers.length === 0 && (
                 <tr>
                   <td
-                    colSpan={5}
+                    colSpan={7}
                     style={{ padding: '10px', textAlign: 'center', fontSize: 12, color: '#9ca3af' }}
                   >
                     Chua co khach hang nao.
