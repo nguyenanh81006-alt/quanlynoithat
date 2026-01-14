@@ -148,7 +148,8 @@ async function xoaMatHang(req, res, next) {
       return res.status(404).json({ message: 'Mat hang khong ton tai trong gio' });
     }
 
-    item.remove();
+    // Mongoose 7 không còn item.remove() cho subdocument, dùng pull để xoá khỏi mảng
+    gioHang.danh_sach.pull(item._id);
     gioHang.tong_tien = tinhTongTien(gioHang.danh_sach);
     gioHang.ngay_cap_nhat = new Date();
 

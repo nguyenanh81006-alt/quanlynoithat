@@ -2,19 +2,61 @@ const mongoose = require('mongoose');
 const DonHang = require('../models/DonHang');
 const ThanhToan = require('../models/ThanhToan');
 
-// GET /admin/don-hang?trangThai=
+// GET /admin/don-hang?trangThai=&tuNgay=&denNgay=&tuKhoa=
 async function danhSachDonHang(req, res, next) {
   try {
-    const { trangThai } = req.query;
+    const { trangThai, tuNgay, denNgay, tuKhoa } = req.query;
     const filter = {};
 
     if (trangThai) {
       filter.trang_thai_don_hang = trangThai;
     }
 
-    const list = await DonHang.find(filter)
+    // Lọc theo ngày tạo đơn
+    const now = new Date();
+    let startDate = null;
+    let endDate = null;
+
+    if (tuNgay) {
+      const d = new Date(tuNgay);
+      if (!Number.isNaN(d.getTime())) {
+        startDate = d;
+      }
+    }
+    if (denNgay) {
+      const d = new Date(denNgay);
+      if (!Number.isNaN(d.getTime())) {
+        endDate = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1);
+      }
+    }
+
+    if (startDate || endDate) {
+      filter.ngay_tao = {};
+      if (startDate) filter.ngay_tao.$gte = startDate;
+      if (endDate) filter.ngay_tao.$lt = endDate;
+    }
+
+    let list = await DonHang.find(filter)
       .sort({ ngay_tao: -1 })
       .populate('nguoi_dung_id', 'ho_ten email so_dien_thoai');
+
+    // Tìm kiếm theo tuKhoa ở mức JS (id đơn hoặc thông tin khách)
+    if (tuKhoa && tuKhoa.trim()) {
+      const keyword = tuKhoa.trim().toLowerCase();
+      list = list.filter((d) => {
+        const idStr = d._id.toString();
+        const k = d.nguoi_dung_id;
+        const name = k?.ho_ten?.toLowerCase() || '';
+        const email = k?.email?.toLowerCase() || '';
+        const phone = k?.so_dien_thoai?.toLowerCase() || '';
+        return (
+          idStr.includes(keyword) ||
+          name.includes(keyword) ||
+          email.includes(keyword) ||
+          phone.includes(keyword)
+        );
+      });
+    }
 
     res.json(
       list.map((d) => ({

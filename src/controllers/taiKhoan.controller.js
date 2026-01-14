@@ -157,6 +157,7 @@ async function dangNhap(req, res, next) {
         hoTen: user.ho_ten,
         email: user.email,
         soDienThoai: user.so_dien_thoai,
+        diaChi: user.dia_chi || '',
         vaiTro: user.vai_tro,
       },
     });
@@ -188,6 +189,7 @@ async function thongTinTaiKhoan(req, res, next) {
       hoTen: user.ho_ten,
       email: user.email,
       soDienThoai: user.so_dien_thoai,
+      diaChi: user.dia_chi || '',
       vaiTro: user.vai_tro,
     });
   } catch (err) {

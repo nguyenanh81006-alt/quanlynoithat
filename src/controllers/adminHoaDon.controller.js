@@ -30,6 +30,10 @@ async function danhSachHoaDon(req, res, next) {
       const diffToMonday = (day + 6) % 7; // số ngày từ thứ 2 tới today
       startDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - diffToMonday);
       endDate = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate() + 7);
+    } else if (kieuThoiGian === 'thangNay') {
+      // từ ngày 1 đến đầu tháng sau
+      startDate = new Date(now.getFullYear(), now.getMonth(), 1);
+      endDate = new Date(now.getFullYear(), now.getMonth() + 1, 1);
     }
 
     // Custom range từ query tuNgay, denNgay (YYYY-MM-DD)

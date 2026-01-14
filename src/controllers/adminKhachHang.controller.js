@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const NguoiDung = require('../models/NguoiDung');
+const DonHang = require('../models/DonHang');
 
 // GET /admin/khach-hang?hoTen=&soDienThoai=&email=
 async function danhSachKhachHang(req, res, next) {
@@ -20,16 +21,45 @@ async function danhSachKhachHang(req, res, next) {
 
     const list = await NguoiDung.find(filter).sort({ ngay_tao: -1 });
 
+    // Tính số đơn hàng và tổng chi tiêu theo khách hàng
+    const userIds = list.map((u) => u._id);
+    let aggregates = [];
+    if (userIds.length > 0) {
+      aggregates = await DonHang.aggregate([
+        { $match: { nguoi_dung_id: { $in: userIds } } },
+        {
+          $group: {
+            _id: '$nguoi_dung_id',
+            soDonHang: { $sum: 1 },
+            tongChiTieu: { $sum: '$tong_tien' },
+          },
+        },
+      ]);
+    }
+
+    const aggMap = new Map();
+    for (const a of aggregates) {
+      aggMap.set(String(a._id), {
+        soDonHang: a.soDonHang || 0,
+        tongChiTieu: a.tongChiTieu || 0,
+      });
+    }
+
     res.json(
-      list.map((u) => ({
-        id: u._id,
-        hoTen: u.ho_ten,
-        email: u.email,
-        soDienThoai: u.so_dien_thoai,
-        vaiTro: u.vai_tro,
-        trangThai: u.trang_thai,
-        ngayTao: u.ngay_tao,
-      }))
+      list.map((u) => {
+        const agg = aggMap.get(String(u._id)) || { soDonHang: 0, tongChiTieu: 0 };
+        return {
+          id: u._id,
+          hoTen: u.ho_ten,
+          email: u.email,
+          soDienThoai: u.so_dien_thoai,
+          soDonHang: agg.soDonHang,
+          tongChiTieu: agg.tongChiTieu,
+          vaiTro: u.vai_tro,
+          trangThai: u.trang_thai,
+          ngayTao: u.ngay_tao,
+        };
+      })
     );
   } catch (err) {
     next(err);
@@ -55,6 +85,7 @@ async function chiTietKhachHang(req, res, next) {
       hoTen: u.ho_ten,
       email: u.email,
       soDienThoai: u.so_dien_thoai,
+      diaChi: u.dia_chi || '',
       vaiTro: u.vai_tro,
       trangThai: u.trang_thai,
       ngayTao: u.ngay_tao,
