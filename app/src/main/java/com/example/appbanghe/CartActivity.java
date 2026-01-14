@@ -86,7 +86,7 @@ public class CartActivity extends AppCompatActivity {
 
         Button btnCheckout = findViewById(R.id.btn_checkout);
         if (btnCheckout != null) {
-            btnCheckout.setOnClickListener(v -> Toast.makeText(CartActivity.this, "Thanh toán (chưa làm)", Toast.LENGTH_SHORT).show());
+            btnCheckout.setOnClickListener(v -> startActivity(new Intent(CartActivity.this, CheckoutActivity.class)));
         }
 
         loadCart();

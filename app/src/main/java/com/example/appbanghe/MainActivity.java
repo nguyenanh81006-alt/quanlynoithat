@@ -2,6 +2,8 @@ package com.example.appbanghe;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.KeyEvent;
@@ -27,6 +29,7 @@ import com.example.appbanghe.network.SessionManager;
 import com.example.appbanghe.network.services.AccountService;
 import com.example.appbanghe.network.services.CartService;
 import com.example.appbanghe.network.services.CatalogService;
+import com.example.appbanghe.network.services.OrderService;
 import com.example.appbanghe.network.services.ProductService;
 import com.google.android.material.chip.Chip;
 import com.google.android.material.chip.ChipGroup;
@@ -47,6 +50,10 @@ public class MainActivity extends AppCompatActivity {
     private ProductAdapter adapter;
 
     private TextView tvCartBadge;
+    private TextView tvOrdersBadge;
+
+    private final Handler searchHandler = new Handler(Looper.getMainLooper());
+    private Runnable searchRunnable;
 
     private String selectedCategoryId = null;
     private String keyword = "";
@@ -144,6 +151,7 @@ public class MainActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         refreshCartBadge();
+        refreshOrdersBadge();
     }
 
     private void setupDrawerActions() {
@@ -161,6 +169,7 @@ public class MainActivity extends AppCompatActivity {
         }
 
         View orders = findViewById(R.id.btn_menu_orders);
+        tvOrdersBadge = findViewById(R.id.tv_orders_badge);
         if (orders != null) {
             orders.setOnClickListener(v -> {
                 drawerLayout.closeDrawer(findViewById(R.id.drawer_container));
@@ -216,12 +225,82 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public void afterTextChanged(Editable s) {
                 String v = String.valueOf(s).trim();
-                if (v.isEmpty() && !keyword.isEmpty()) {
-                    keyword = "";
-                    refreshProducts();
+
+                if (searchRunnable != null) {
+                    searchHandler.removeCallbacks(searchRunnable);
                 }
+
+                searchRunnable = () -> {
+                    if (!v.equals(keyword)) {
+                        keyword = v;
+                        refreshProducts();
+                    }
+                };
+                searchHandler.postDelayed(searchRunnable, 300);
             }
         });
+    }
+
+    private void refreshOrdersBadge() {
+        OrderService service = ApiClient.createService(this, OrderService.class);
+        service.danhSachDonHangCuaToi().enqueue(new Callback<JsonElement>() {
+            @Override
+            public void onResponse(Call<JsonElement> call, Response<JsonElement> response) {
+                if (!response.isSuccessful() || response.body() == null) {
+                    setOrdersBadgeCount(0);
+                    return;
+                }
+
+                int count = extractOrderCount(response.body());
+                setOrdersBadgeCount(count);
+            }
+
+            @Override
+            public void onFailure(Call<JsonElement> call, Throwable t) {
+                setOrdersBadgeCount(0);
+            }
+        });
+    }
+
+    private void setOrdersBadgeCount(int count) {
+        if (tvOrdersBadge == null) {
+            return;
+        }
+        if (count <= 0) {
+            tvOrdersBadge.setVisibility(View.GONE);
+            return;
+        }
+        tvOrdersBadge.setVisibility(View.VISIBLE);
+        tvOrdersBadge.setText(String.valueOf(Math.min(count, 99)));
+    }
+
+    private int extractOrderCount(JsonElement body) {
+        JsonArray list = null;
+        if (body == null || body.isJsonNull()) return 0;
+        if (body.isJsonArray()) {
+            list = body.getAsJsonArray();
+        } else if (body.isJsonObject()) {
+            JsonObject obj = body.getAsJsonObject();
+            if (obj.has("danhSach") && obj.get("danhSach").isJsonArray()) {
+                list = obj.getAsJsonArray("danhSach");
+            } else if (obj.has("items") && obj.get("items").isJsonArray()) {
+                list = obj.getAsJsonArray("items");
+            } else if (obj.has("data")) {
+                JsonElement data = obj.get("data");
+                if (data != null && data.isJsonArray()) {
+                    list = data.getAsJsonArray();
+                } else if (data != null && data.isJsonObject()) {
+                    JsonObject dataObj = data.getAsJsonObject();
+                    if (dataObj.has("danhSach") && dataObj.get("danhSach").isJsonArray()) {
+                        list = dataObj.getAsJsonArray("danhSach");
+                    } else if (dataObj.has("items") && dataObj.get("items").isJsonArray()) {
+                        list = dataObj.getAsJsonArray("items");
+                    }
+                }
+            }
+        }
+
+        return list == null ? 0 : list.size();
     }
 
     private void renderDefaultCategoryChip() {

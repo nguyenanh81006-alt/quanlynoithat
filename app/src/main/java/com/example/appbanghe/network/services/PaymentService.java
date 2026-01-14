@@ -15,5 +15,5 @@ public interface PaymentService {
     Call<JsonObject> thanhToanVisa(@Body VisaPaymentRequest body);
 
     @GET("thanh-toan/{paymentId}")
-    Call<JsonObject> chiTietGiaoDich(@Path("paymentId") long paymentId);
+    Call<JsonObject> chiTietGiaoDich(@Path("paymentId") String paymentId);
 }
