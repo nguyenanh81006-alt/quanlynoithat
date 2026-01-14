@@ -6,6 +6,7 @@ import { CategoryTab } from './tabs/CategoryTab.jsx';
 import { CustomerTab } from './tabs/CustomerTab.jsx';
 import { OrderTab } from './tabs/OrderTab.jsx';
 import { RefundTab } from './tabs/RefundTab.jsx';
+import { MessageTab } from './tabs/MessageTab.jsx';
 import { LoginPage } from './LoginPage.jsx';
 
 function OverviewTab() {
@@ -109,6 +110,8 @@ function App() {
     content = <RefundTab />;
   } else if (currentTab === 'Khach hang') {
     content = <CustomerTab />;
+  } else if (currentTab === 'Tin nhan') {
+    content = <MessageTab />;
   } else {
     content = (
       <div className="admin-panel">
