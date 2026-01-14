@@ -9,6 +9,10 @@ export function OrderTab() {
   const [kieuThoiGian, setKieuThoiGian] = useState(''); // homNay | tuanNay | thangNay
   const [tuNgay, setTuNgay] = useState('');
   const [denNgay, setDenNgay] = useState('');
+  const [phuongThuc, setPhuongThuc] = useState('');
+  const [trangThaiThanhToan, setTrangThaiThanhToan] = useState('');
+  const [danhMucId, setDanhMucId] = useState('');
+  const [danhMucs, setDanhMucs] = useState([]);
   const [viewingOrder, setViewingOrder] = useState(null); // chi tiet don hang dang xem
   const [viewingLoading, setViewingLoading] = useState(false);
   const [viewingError, setViewingError] = useState('');
@@ -24,6 +28,9 @@ export function OrderTab() {
       if (kieuThoiGian) params.set('kieuThoiGian', kieuThoiGian);
       if (tuNgay) params.set('tuNgay', tuNgay);
       if (denNgay) params.set('denNgay', denNgay);
+      if (phuongThuc) params.set('phuongThuc', phuongThuc);
+      if (trangThaiThanhToan) params.set('trangThaiThanhToan', trangThaiThanhToan);
+      if (danhMucId) params.set('danhMucId', danhMucId);
 
       const res = await fetch(
         `${API_BASE_URL}/admin/don-hang${params.toString() ? `?${params.toString()}` : ''}`,
@@ -76,6 +83,26 @@ export function OrderTab() {
   useEffect(() => {
     fetchOrders();
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Tai danh sach danh muc de loc
+  useEffect(() => {
+    async function fetchDanhMucs() {
+      try {
+        const token = localStorage.getItem('adminToken');
+        const res = await fetch(`${API_BASE_URL}/admin/danh-muc`, {
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+        });
+        const data = await res.json().catch(() => []);
+        if (Array.isArray(data)) setDanhMucs(data);
+      } catch (e) {
+        // bo qua loi, khong can hien thong bao
+      }
+    }
+    fetchDanhMucs();
   }, []);
 
   function handleQuickRange(type) {
@@ -246,6 +273,61 @@ export function OrderTab() {
             Ap dung
           </button>
         </div>
+
+        {/* Loc theo danh muc / phuong thuc thanh toan / trang thai thanh toan */}
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+          <select
+            value={danhMucId}
+            onChange={(e) => setDanhMucId(e.target.value)}
+            style={{
+              padding: '4px 8px',
+              borderRadius: 6,
+              border: '1px solid #e5e7eb',
+              fontSize: 12,
+              minWidth: 160,
+            }}
+          >
+            <option value="">Tat ca danh muc</option>
+            {danhMucs.map((dm) => (
+              <option key={dm.id} value={dm.id}>
+                {dm.ten}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={phuongThuc}
+            onChange={(e) => setPhuongThuc(e.target.value)}
+            style={{
+              padding: '4px 8px',
+              borderRadius: 6,
+              border: '1px solid #e5e7eb',
+              fontSize: 12,
+              minWidth: 130,
+            }}
+          >
+            <option value="">PT thanh toan (tat ca)</option>
+            <option value="COD">COD</option>
+            <option value="VISA">VISA</option>
+          </select>
+
+          <select
+            value={trangThaiThanhToan}
+            onChange={(e) => setTrangThaiThanhToan(e.target.value)}
+            style={{
+              padding: '4px 8px',
+              borderRadius: 6,
+              border: '1px solid #e5e7eb',
+              fontSize: 12,
+              minWidth: 150,
+            }}
+          >
+            <option value="">TT thanh toan (tat ca)</option>
+            <option value="CHUA_THANH_TOAN">Chua thanh toan</option>
+            <option value="DA_THANH_TOAN">Da thanh toan</option>
+            <option value="DA_HOAN_TIEN">Da hoan tien</option>
+          </select>
+        </div>
       </div>
 
       {loading && <div className="admin-panel-placeholder">Dang tai danh sach don hang...</div>}
@@ -263,6 +345,7 @@ export function OrderTab() {
                 <th style={{ textAlign: 'left', padding: '8px 10px', borderBottom: '1px solid #e5e5e5' }}>Ma don</th>
                 <th style={{ textAlign: 'left', padding: '8px 10px', borderBottom: '1px solid #e5e5e5' }}>Khach hang</th>
                 <th style={{ textAlign: 'left', padding: '8px 10px', borderBottom: '1px solid #e5e5e5' }}>So dien thoai</th>
+                <th style={{ textAlign: 'left', padding: '8px 10px', borderBottom: '1px solid #e5e5e5' }}>Mua hang</th>
                 <th style={{ textAlign: 'right', padding: '8px 10px', borderBottom: '1px solid #e5e5e5' }}>Tong tien</th>
                 <th style={{ textAlign: 'left', padding: '8px 10px', borderBottom: '1px solid #e5e5e5' }}>PT thanh toan</th>
                 <th style={{ textAlign: 'left', padding: '8px 10px', borderBottom: '1px solid #e5e5e5' }}>TT thanh toan</th>
@@ -274,7 +357,9 @@ export function OrderTab() {
             <tbody>
               {orders.map((o) => (
                 <tr key={o.id}>
-                  <td style={{ padding: '8px 10px', borderBottom: '1px solid #f3f4f6' }}>{o.id}</td>
+                  <td style={{ padding: '8px 10px', borderBottom: '1px solid #f3f4f6' }}>
+                    {o.id ? `...${String(o.id).slice(-4)}` : '-'}
+                  </td>
                   <td style={{ padding: '8px 10px', borderBottom: '1px solid ' + '#f3f4f6' }}>
                     {o.khachHang
                       ? `${o.khachHang.hoTen || ''} (${o.khachHang.email || ''})`
@@ -282,6 +367,9 @@ export function OrderTab() {
                   </td>
                   <td style={{ padding: '8px 10px', borderBottom: '1px solid #f3f4f6' }}>
                     {o.khachHang?.soDienThoai || '-'}
+                  </td>
+                  <td style={{ padding: '8px 10px', borderBottom: '1px solid #f3f4f6', fontSize: 12 }}>
+                    {o.muaHang || '-'}
                   </td>
                   <td
                     style={{
@@ -387,7 +475,7 @@ export function OrderTab() {
               {orders.length === 0 && (
                 <tr>
                   <td
-                    colSpan={9}
+                    colSpan={10}
                     style={{ padding: '10px', textAlign: 'center', fontSize: 12, color: '#9ca3af' }}
                   >
                     Chua co don hang nao.
