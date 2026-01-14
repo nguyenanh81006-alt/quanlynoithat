@@ -97,11 +97,11 @@ async function chiTietKhachHang(req, res, next) {
 }
 
 // PATCH /admin/khach-hang/:userId
-// Cho phép khoá/mở tài khoản hoặc đổi vai trò nếu cần
+// Cho phép khoá/mở tài khoản, đổi vai trò, cập nhật một số thông tin cơ bản
 async function capNhatKhachHang(req, res, next) {
   try {
     const { userId } = req.params;
-    const { trangThai, vaiTro } = req.body;
+    const { trangThai, vaiTro, hoTen, soDienThoai, diaChi } = req.body;
 
     if (!mongoose.isValidObjectId(userId)) {
       return res.status(400).json({ message: 'userId khong hop le' });
@@ -110,6 +110,9 @@ async function capNhatKhachHang(req, res, next) {
     const update = {};
     if (trangThai !== undefined) update.trang_thai = trangThai;
     if (vaiTro !== undefined) update.vai_tro = vaiTro; // ADMIN hoặc KHACH_HANG
+    if (hoTen !== undefined) update.ho_ten = hoTen;
+    if (soDienThoai !== undefined) update.so_dien_thoai = soDienThoai;
+    if (diaChi !== undefined) update.dia_chi = diaChi;
 
     if (Object.keys(update).length === 0) {
       return res.status(400).json({ message: 'Khong co truong nao de cap nhat' });
@@ -128,8 +131,29 @@ async function capNhatKhachHang(req, res, next) {
   }
 }
 
+// DELETE /admin/khach-hang/:userId
+async function xoaKhachHang(req, res, next) {
+  try {
+    const { userId } = req.params;
+
+    if (!mongoose.isValidObjectId(userId)) {
+      return res.status(400).json({ message: 'userId khong hop le' });
+    }
+
+    const u = await NguoiDung.findByIdAndDelete(userId);
+    if (!u) {
+      return res.status(404).json({ message: 'Khong tim thay khach hang' });
+    }
+
+    res.json({ message: 'Da xoa khach hang' });
+  } catch (err) {
+    next(err);
+  }
+}
+
 module.exports = {
   danhSachKhachHang,
   chiTietKhachHang,
   capNhatKhachHang,
+  xoaKhachHang,
 };

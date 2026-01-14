@@ -3,6 +3,7 @@ const {
   danhSachKhachHang,
   chiTietKhachHang,
   capNhatKhachHang,
+  xoaKhachHang,
 } = require('../controllers/adminKhachHang.controller');
 const { requireAuth, requireRole } = require('../middleware/auth');
 
@@ -14,7 +15,10 @@ router.get('/admin/khach-hang', requireAuth, requireRole('ADMIN'), danhSachKhach
 // Chi tiết 1 khách hàng
 router.get('/admin/khach-hang/:userId', requireAuth, requireRole('ADMIN'), chiTietKhachHang);
 
-// Cập nhật khách hàng (khoá/mở/đổi vai trò)
+// Cập nhật khách hàng (khoá/mở/đổi vai trò + sửa thông tin cơ bản)
 router.patch('/admin/khach-hang/:userId', requireAuth, requireRole('ADMIN'), capNhatKhachHang);
+
+// Xoá khách hàng
+router.delete('/admin/khach-hang/:userId', requireAuth, requireRole('ADMIN'), xoaKhachHang);
 
 module.exports = router;
