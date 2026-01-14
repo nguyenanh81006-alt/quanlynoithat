@@ -16,9 +16,13 @@ export function MessageTab() {
 
   // loc: all | starred | unread
   const [filterType, setFilterType] = useState('all');
-  // danh sach id cuoc chat da danh dau (star) va chua doc (client-side)
+  // danh sach id cuoc chat da danh dau (star)
   const [starredIds, setStarredIds] = useState([]);
-  const [unreadIds, setUnreadIds] = useState([]);
+  // so tin nhan ma admin da xem toi da cho tung chat (de tinh so tin chua doc)
+  const [lastSeenCounts, setLastSeenCounts] = useState({}); // { [chatId]: count }
+
+  // tu khoa tim kiem ho ten / email
+  const [searchTerm, setSearchTerm] = useState('');
 
   function formatDate(iso) {
     if (!iso) return '-';
@@ -44,17 +48,6 @@ export function MessageTab() {
       const data = await res.json();
       const list = Array.isArray(data) ? data : [];
       setChats(list);
-
-      // cap nhat danh sach chua doc: tam hieu la cac chat dang mo va chua duoc admin mo trong phien nay
-      setUnreadIds((prev) => {
-        const set = new Set(prev);
-        list.forEach((c) => {
-          if (c.trangThai === 'DANG_MO' && c.id !== selectedChat?.id) {
-            set.add(c.id);
-          }
-        });
-        return Array.from(set);
-      });
     } catch (err) {
       setListError(err.message || 'Khong the tai danh sach chat');
     } finally {
@@ -87,10 +80,14 @@ export function MessageTab() {
         khach: data.khach,
         nhanVien: data.nhanVien,
       });
-      setMessages(Array.isArray(data.tinNhan) ? data.tinNhan : []);
+      const tinNhanArr = Array.isArray(data.tinNhan) ? data.tinNhan : [];
+      setMessages(tinNhanArr);
 
-      // khi admin mo xem thi xem nhu da doc -> loai khoi danh sach chua doc
-      setUnreadIds((prev) => prev.filter((id) => id !== chat.id));
+      // cap nhat so luong tin nhan da xem toi da cho chat nay
+      setLastSeenCounts((prev) => ({
+        ...prev,
+        [data.id]: tinNhanArr.length,
+      }));
     } catch (err) {
       setMessagesError(err.message || 'Khong the tai tin nhan');
     } finally {
@@ -116,7 +113,8 @@ export function MessageTab() {
         throw new Error(data.message || `Gui tin nhan that bai (${res.status})`);
       }
       setReplyText('');
-      // reload messages & list (soTinNhan, ngayCapNhat)
+
+      // reload messages & list (soTinNhan, ngayCapNhat). fetchMessages se tu cap nhat lastSeenCounts
       await fetchMessages(selectedChat);
       await fetchChats();
     } catch (err) {
@@ -135,12 +133,30 @@ export function MessageTab() {
     });
   }
 
+  // helper: so tin nhan chua doc cho 1 chat
+  function getUnreadCount(chat) {
+    const total = chat.soTinNhan || 0;
+    const seen = lastSeenCounts[chat.id] || 0;
+    const diff = total - seen;
+    return diff > 0 ? diff : 0;
+  }
+
   // ap dung loc cho danh sach chat
   let visibleChats = chats;
   if (filterType === 'starred') {
     visibleChats = chats.filter((c) => starredIds.includes(c.id));
   } else if (filterType === 'unread') {
-    visibleChats = chats.filter((c) => unreadIds.includes(c.id));
+    visibleChats = chats.filter((c) => getUnreadCount(c) > 0);
+  }
+
+  // ap dung tim kiem ho ten / email
+  if (searchTerm.trim()) {
+    const kw = searchTerm.trim().toLowerCase();
+    visibleChats = visibleChats.filter((c) => {
+      const name = (c.khach?.hoTen || '').toLowerCase();
+      const email = (c.khach?.email || '').toLowerCase();
+      return name.includes(kw) || email.includes(kw);
+    });
   }
 
   useEffect(() => {
@@ -154,6 +170,20 @@ export function MessageTab() {
         <div className="admin-panel-title" style={{ marginBottom: 4 }}>
           Cuoc tro chuyen
         </div>
+        {/* Tim kiem ho ten / email */}
+        <input
+          placeholder="Tim theo ho ten / email"
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+          style={{
+            width: '100%',
+            marginBottom: 6,
+            padding: '6px 8px',
+            borderRadius: 6,
+            border: '1px solid #e5e7eb',
+            fontSize: 13,
+          }}
+        />
         {/* Loc: moi nhat (mac dinh), da danh dau, chua doc */}
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
           <button
@@ -212,7 +242,10 @@ export function MessageTab() {
             {visibleChats.length === 0 && (
               <div className="admin-panel-placeholder">Chua co cuoc tro chuyen nao.</div>
             )}
-            {visibleChats.map((c) => (
+            {visibleChats.map((c) => {
+              const unreadCount = getUnreadCount(c);
+              const isUnread = unreadCount > 0;
+              return (
               <button
                 key={c.id}
                 type="button"
@@ -221,7 +254,13 @@ export function MessageTab() {
                   width: '100%',
                   textAlign: 'left',
                   border: 'none',
-                  backgroundColor: selectedChat?.id === c.id ? '#e5f0ff' : 'transparent',
+                  position: 'relative',
+                  backgroundColor:
+                    selectedChat?.id === c.id
+                      ? '#e5f0ff'
+                      : isUnread
+                      ? '#fef2f2'
+                      : 'transparent',
                   padding: '8px 10px',
                   borderRadius: 8,
                   cursor: 'pointer',
@@ -255,13 +294,39 @@ export function MessageTab() {
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 2 }}>
                   <span style={{ fontSize: 11, color: '#6b7280' }}>
-                    {c.trangThai === 'DANG_MO' ? 'Dang mo' : 'Da dong'} • {c.soTinNhan || 0} tin
-                    {unreadIds.includes(c.id) && ' • Chua doc'}
+                    {c.trangThai === 'DANG_MO' ? 'Dang mo' : 'Da dong'}
+                    {isUnread && ' • Chua doc'}
+                    {!isUnread && c.soTinNhan > 0 && ' • Da nhan'}
                   </span>
                   <span style={{ fontSize: 11, color: '#9ca3af' }}>{formatDate(c.ngayCapNhat)}</span>
                 </div>
+
+                {/* Badge so tin nhan moi (chua xem), giong thong bao fb */}
+                {isUnread && (
+                  <div
+                    style={{
+                      position: 'absolute',
+                      top: 6,
+                      right: 6,
+                      minWidth: 20,
+                      padding: '2px 6px',
+                      borderRadius: 999,
+                      border: '1px solid #f97316',
+                      background:
+                        'linear-gradient(135deg, rgba(248,113,113,0.95), rgba(234,179,8,0.95))',
+                      color: '#ffffff',
+                      fontSize: 11,
+                      fontWeight: 700,
+                      textAlign: 'center',
+                      boxShadow: '0 2px 6px rgba(248,113,113,0.5)',
+                    }}
+                  >
+                    {unreadCount}
+                  </div>
+                )}
               </button>
-            ))}
+            );
+            })}
           </div>
         )}
       </div>

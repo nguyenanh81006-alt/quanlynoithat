@@ -9,6 +9,9 @@ export function OrderTab() {
   const [kieuThoiGian, setKieuThoiGian] = useState(''); // homNay | tuanNay | thangNay
   const [tuNgay, setTuNgay] = useState('');
   const [denNgay, setDenNgay] = useState('');
+  const [viewingOrder, setViewingOrder] = useState(null); // chi tiet don hang dang xem
+  const [viewingLoading, setViewingLoading] = useState(false);
+  const [viewingError, setViewingError] = useState('');
 
   async function fetchOrders() {
     try {
@@ -16,13 +19,14 @@ export function OrderTab() {
       setError('');
       const token = localStorage.getItem('adminToken');
       const params = new URLSearchParams();
-      if (soHoaDon.trim()) params.set('soHoaDon', soHoaDon.trim());
+      // Backend danhSachDonHang ho tro query tuKhoa de tim theo ma don + thong tin khach
+      if (soHoaDon.trim()) params.set('tuKhoa', soHoaDon.trim());
       if (kieuThoiGian) params.set('kieuThoiGian', kieuThoiGian);
       if (tuNgay) params.set('tuNgay', tuNgay);
       if (denNgay) params.set('denNgay', denNgay);
 
       const res = await fetch(
-        `${API_BASE_URL}/admin/hoa-don${params.toString() ? `?${params.toString()}` : ''}`,
+        `${API_BASE_URL}/admin/don-hang${params.toString() ? `?${params.toString()}` : ''}`,
         {
           headers: {
             'Content-Type': 'application/json',
@@ -41,6 +45,31 @@ export function OrderTab() {
       setError(err.message || 'Khong the tai danh sach don hang');
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function openViewOrder(orderId) {
+    if (!orderId) return;
+    setViewingOrder(null);
+    setViewingError('');
+    setViewingLoading(true);
+    try {
+      const token = localStorage.getItem('adminToken');
+      const res = await fetch(`${API_BASE_URL}/admin/don-hang/${orderId}`, {
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.message || `Khong lay duoc chi tiet don hang (${res.status})`);
+      }
+      setViewingOrder(data);
+    } catch (err) {
+      setViewingError(err.message || 'Khong the tai chi tiet don hang');
+    } finally {
+      setViewingLoading(false);
     }
   }
 
@@ -67,6 +96,65 @@ export function OrderTab() {
     return d.toLocaleString('vi-VN');
   }
 
+  function labelTrangThaiDonHang(v) {
+    switch (v) {
+      case 'CHO_XAC_NHAN':
+        return 'Cho xu ly';
+      case 'DA_XAC_NHAN':
+        return 'Dang xu ly';
+      case 'DANG_GIAO':
+        return 'Dang giao';
+      case 'DA_GIAO_CHO_XAC_NHAN':
+        return 'Cho xac nhan';
+      case 'THANH_CONG':
+        return 'Thanh cong';
+      case 'HUY':
+        return 'Da huy';
+      case 'HOAN_DON':
+        return 'Hoan don';
+      default:
+        return v || '-';
+    }
+  }
+
+  async function handleUpdateTrangThai(order, nextStatus) {
+    if (!order || !nextStatus) return;
+
+    let confirmText = '';
+    if (order.trangThaiDonHang === 'CHO_XAC_NHAN' && nextStatus === 'DA_XAC_NHAN') {
+      confirmText = 'Chuyen don sang trang thai DANG XU LY?';
+    } else if (order.trangThaiDonHang === 'DA_XAC_NHAN' && nextStatus === 'DANG_GIAO') {
+      confirmText = 'Chuyen don sang trang thai DANG GIAO?';
+    } else if (
+      order.trangThaiDonHang === 'DANG_GIAO' &&
+      nextStatus === 'DA_GIAO_CHO_XAC_NHAN'
+    ) {
+      confirmText = 'Xac nhan da giao hang cho don nay (cho khach xac nhan)?';
+    }
+
+    if (confirmText && !window.confirm(confirmText)) return;
+
+    try {
+      const token = localStorage.getItem('adminToken');
+      const res = await fetch(`${API_BASE_URL}/admin/don-hang/${order.id}/trang-thai`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ trangThai: nextStatus }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.message || `Cap nhat trang thai that bai (${res.status})`);
+      }
+      // reload danh sach don hang
+      await fetchOrders();
+    } catch (err) {
+      alert(err.message || 'Khong the cap nhat trang thai don hang');
+    }
+  }
+
   return (
     <div className="admin-panel">
       <div className="admin-panel-title" style={{ marginBottom: 8 }}>
@@ -76,7 +164,7 @@ export function OrderTab() {
       {/* Bộ lọc */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 8 }}>
         <input
-          placeholder="Tim theo ma don / so hoa don"
+          placeholder="Tim theo email / so dien thoai / ho ten khach hang"
           value={soHoaDon}
           onChange={(e) => setSoHoaDon(e.target.value)}
           style={{ padding: '6px 8px', borderRadius: 6, border: '1px solid #e5e7eb', fontSize: 13 }}
@@ -174,6 +262,7 @@ export function OrderTab() {
               <tr style={{ backgroundColor: '#f9fafb' }}>
                 <th style={{ textAlign: 'left', padding: '8px 10px', borderBottom: '1px solid #e5e5e5' }}>Ma don</th>
                 <th style={{ textAlign: 'left', padding: '8px 10px', borderBottom: '1px solid #e5e5e5' }}>Khach hang</th>
+                <th style={{ textAlign: 'left', padding: '8px 10px', borderBottom: '1px solid #e5e5e5' }}>So dien thoai</th>
                 <th style={{ textAlign: 'right', padding: '8px 10px', borderBottom: '1px solid #e5e5e5' }}>Tong tien</th>
                 <th style={{ textAlign: 'left', padding: '8px 10px', borderBottom: '1px solid #e5e5e5' }}>PT thanh toan</th>
                 <th style={{ textAlign: 'left', padding: '8px 10px', borderBottom: '1px solid #e5e5e5' }}>TT thanh toan</th>
@@ -185,11 +274,14 @@ export function OrderTab() {
             <tbody>
               {orders.map((o) => (
                 <tr key={o.id}>
-                  <td style={{ padding: '8px 10px', borderBottom: '1px solid #f3f4f6' }}>{o.soHoaDon}</td>
-                  <td style={{ padding: '8px 10px', borderBottom: '1px solid #f3f4f6' }}>
+                  <td style={{ padding: '8px 10px', borderBottom: '1px solid #f3f4f6' }}>{o.id}</td>
+                  <td style={{ padding: '8px 10px', borderBottom: '1px solid ' + '#f3f4f6' }}>
                     {o.khachHang
                       ? `${o.khachHang.hoTen || ''} (${o.khachHang.email || ''})`
                       : '-'}
+                  </td>
+                  <td style={{ padding: '8px 10px', borderBottom: '1px solid #f3f4f6' }}>
+                    {o.khachHang?.soDienThoai || '-'}
                   </td>
                   <td
                     style={{
@@ -201,16 +293,51 @@ export function OrderTab() {
                     {formatCurrency(o.tongTien)}
                   </td>
                   <td style={{ padding: '8px 10px', borderBottom: '1px solid #f3f4f6' }}>
-                    {o.phuongThucThanhToan || o.donHang?.phuongThucThanhToan || '-'}
+                    {o.phuongThucThanhToan || '-'}
                   </td>
                   <td style={{ padding: '8px 10px', borderBottom: '1px solid #f3f4f6' }}>
-                    {o.trangThaiThanhToan || o.donHang?.trangThaiThanhToan || '-'}
+                    {o.trangThaiThanhToan || '-'}
                   </td>
                   <td style={{ padding: '8px 10px', borderBottom: '1px solid #f3f4f6' }}>
-                    {o.donHang?.trangThaiDonHang || '-'}
+                    <span
+                      style={{
+                        display: 'inline-block',
+                        padding: '2px 8px',
+                        borderRadius: 999,
+                        fontSize: 11,
+                        backgroundColor:
+                          o.trangThaiDonHang === 'THANH_CONG'
+                            ? '#dcfce7'
+                            : o.trangThaiDonHang === 'DANG_GIAO'
+                            ? '#dbeafe'
+                            : o.trangThaiDonHang === 'DA_GIAO_CHO_XAC_NHAN'
+                            ? '#fef3c7'
+                            : o.trangThaiDonHang === 'CHO_XAC_NHAN'
+                            ? '#f3f4f6'
+                            : o.trangThaiDonHang === 'DA_XAC_NHAN'
+                            ? '#e0f2fe'
+                            : ['HUY', 'HOAN_DON'].includes(o.trangThaiDonHang)
+                            ? '#fee2e2'
+                            : '#f3f4f6',
+                        color:
+                          o.trangThaiDonHang === 'THANH_CONG'
+                            ? '#166534'
+                            : o.trangThaiDonHang === 'DANG_GIAO'
+                            ? '#1d4ed8'
+                            : o.trangThaiDonHang === 'DA_GIAO_CHO_XAC_NHAN'
+                            ? '#92400e'
+                            : o.trangThaiDonHang === 'DA_XAC_NHAN'
+                            ? '#075985'
+                            : ['HUY', 'HOAN_DON'].includes(o.trangThaiDonHang)
+                            ? '#b91c1c'
+                            : '#374151',
+                      }}
+                    >
+                      {labelTrangThaiDonHang(o.trangThaiDonHang)}
+                    </span>
                   </td>
                   <td style={{ padding: '8px 10px', borderBottom: '1px solid #f3f4f6' }}>
-                    {formatDate(o.ngayXuat)}
+                    {formatDate(o.ngayTao)}
                   </td>
                   <td
                     style={{
@@ -222,19 +349,45 @@ export function OrderTab() {
                     <button
                       className="admin-header-btn"
                       style={{ marginRight: 4 }}
-                      onClick={() => {
-                        alert(`Chuc nang xem chi tiet don hang se duoc bo sung sau.`);
-                      }}
+                      onClick={() => openViewOrder(o.id)}
                     >
                       Xem
                     </button>
+
+                    {o.trangThaiDonHang === 'CHO_XAC_NHAN' && (
+                      <button
+                        className="admin-header-btn"
+                        style={{ marginRight: 4, backgroundColor: '#111827', color: '#ffffff' }}
+                        onClick={() => handleUpdateTrangThai(o, 'DA_XAC_NHAN')}
+                      >
+                        Xu ly
+                      </button>
+                    )}
+                    {o.trangThaiDonHang === 'DA_XAC_NHAN' && (
+                      <button
+                        className="admin-header-btn"
+                        style={{ marginRight: 4, backgroundColor: '#1d4ed8', color: '#ffffff' }}
+                        onClick={() => handleUpdateTrangThai(o, 'DANG_GIAO')}
+                      >
+                        Giao hang
+                      </button>
+                    )}
+                    {o.trangThaiDonHang === 'DANG_GIAO' && (
+                      <button
+                        className="admin-header-btn"
+                        style={{ marginRight: 4, backgroundColor: '#92400e', color: '#ffffff' }}
+                        onClick={() => handleUpdateTrangThai(o, 'DA_GIAO_CHO_XAC_NHAN')}
+                      >
+                        Da giao
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}
               {orders.length === 0 && (
                 <tr>
                   <td
-                    colSpan={8}
+                    colSpan={9}
                     style={{ padding: '10px', textAlign: 'center', fontSize: 12, color: '#9ca3af' }}
                   >
                     Chua co don hang nao.
@@ -243,6 +396,223 @@ export function OrderTab() {
               )}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {/* Modal xem chi tiet don hang */}
+      {viewingOrder && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(0,0,0,0.35)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 50,
+          }}
+        >
+          <div
+            style={{
+              width: 'min(800px, 96vw)',
+              maxHeight: '90vh',
+              backgroundColor: '#ffffff',
+              borderRadius: 12,
+              padding: 20,
+              boxShadow: '0 10px 25px rgba(0,0,0,0.15)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 12,
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div style={{ fontWeight: 600, fontSize: 16 }}>Chi tiet don hang</div>
+              <button
+                type="button"
+                className="admin-header-btn"
+                onClick={() => setViewingOrder(null)}
+              >
+                Dong
+              </button>
+            </div>
+
+            {viewingLoading && (
+              <div style={{ fontSize: 13, color: '#6b7280' }}>Dang tai chi tiet don hang...</div>
+            )}
+            {viewingError && !viewingLoading && (
+              <div style={{ fontSize: 13, color: '#b91c1c' }}>{viewingError}</div>
+            )}
+
+            {!viewingLoading && !viewingError && viewingOrder && (
+              <>
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+                    gap: 12,
+                    fontSize: 13,
+                  }}
+                >
+                  <div>
+                    <div style={{ fontSize: 11, color: '#6b7280' }}>Ma don</div>
+                    <div style={{ fontWeight: 500 }}>{viewingOrder.id}</div>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 11, color: '#6b7280' }}>Khach hang</div>
+                    <div>
+                      {viewingOrder.khachHang
+                        ? `${viewingOrder.khachHang.hoTen || ''} (${viewingOrder.khachHang.email || ''} - ${
+                            viewingOrder.khachHang.soDienThoai || ''
+                          })`
+                        : '-'}
+                    </div>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 11, color: '#6b7280' }}>Dia chi giao hang</div>
+                    <div>{viewingOrder.diaChiGiaoHang || '-'}</div>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 11, color: '#6b7280' }}>Ngay dat</div>
+                    <div>{formatDate(viewingOrder.ngayTao)}</div>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 11, color: '#6b7280' }}>PT thanh toan</div>
+                    <div>{viewingOrder.phuongThucThanhToan || '-'}</div>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 11, color: '#6b7280' }}>TT thanh toan</div>
+                    <div>{viewingOrder.trangThaiThanhToan || '-'}</div>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 11, color: '#6b7280' }}>TT don hang</div>
+                    <div>{labelTrangThaiDonHang(viewingOrder.trangThaiDonHang)}</div>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 11, color: '#6b7280' }}>Tong tien</div>
+                    <div>{formatCurrency(viewingOrder.tongTien)}</div>
+                  </div>
+                </div>
+
+                {viewingOrder.ghiChu && (
+                  <div style={{ fontSize: 13 }}>
+                    <div style={{ fontSize: 11, color: '#6b7280', marginBottom: 2 }}>Ghi chu</div>
+                    <div
+                      style={{
+                        padding: 8,
+                        backgroundColor: '#f9fafb',
+                        borderRadius: 6,
+                        whiteSpace: 'pre-wrap',
+                      }}
+                    >
+                      {viewingOrder.ghiChu}
+                    </div>
+                  </div>
+                )}
+
+                <div style={{ marginTop: 8 }}>
+                  <div style={{ fontSize: 12, fontWeight: 500, marginBottom: 6 }}>San pham</div>
+                  <div style={{ maxHeight: '260px', overflowY: 'auto' }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+                      <thead>
+                        <tr style={{ backgroundColor: '#f9fafb' }}>
+                          <th
+                            style={{
+                              textAlign: 'left',
+                              padding: '6px 8px',
+                              borderBottom: '1px solid #e5e7eb',
+                            }}
+                          >
+                            San pham
+                          </th>
+                          <th
+                            style={{
+                              textAlign: 'center',
+                              padding: '6px 8px',
+                              borderBottom: '1px solid #e5e7eb',
+                              width: 70,
+                            }}
+                          >
+                            So luong
+                          </th>
+                          <th
+                            style={{
+                              textAlign: 'right',
+                              padding: '6px 8px',
+                              borderBottom: '1px solid #e5e7eb',
+                              width: 110,
+                            }}
+                          >
+                            Don gia
+                          </th>
+                          <th
+                            style={{
+                              textAlign: 'right',
+                              padding: '6px 8px',
+                              borderBottom: '1px solid #e5e7eb',
+                              width: 120,
+                            }}
+                          >
+                            Thanh tien
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {(viewingOrder.items || []).map((it) => (
+                          <tr key={it.sanPhamId}>
+                            <td style={{ padding: '6px 8px', borderBottom: '1px solid #f3f4f6' }}>
+                              {it.tenSanPham || it.sanPhamId}
+                            </td>
+                            <td
+                              style={{
+                                padding: '6px 8px',
+                                borderBottom: '1px solid #f3f4f6',
+                                textAlign: 'center',
+                              }}
+                            >
+                              {it.soLuong}
+                            </td>
+                            <td
+                              style={{
+                                padding: '6px 8px',
+                                borderBottom: '1px solid #f3f4f6',
+                                textAlign: 'right',
+                              }}
+                            >
+                              {formatCurrency(it.donGia)}
+                            </td>
+                            <td
+                              style={{
+                                padding: '6px 8px',
+                                borderBottom: '1px solid #f3f4f6',
+                                textAlign: 'right',
+                              }}
+                            >
+                              {formatCurrency(it.donGia * it.soLuong)}
+                            </td>
+                          </tr>
+                        ))}
+                        {(!viewingOrder.items || viewingOrder.items.length === 0) && (
+                          <tr>
+                            <td
+                              colSpan={4}
+                              style={{
+                                padding: '8px',
+                                textAlign: 'center',
+                                fontSize: 12,
+                                color: '#9ca3af',
+                              }}
+                            >
+                              Khong co san pham nao trong don hang.
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
         </div>
       )}
     </div>

@@ -5,7 +5,8 @@ export function RefundTab() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [orders, setOrders] = useState([]);
-  const [trangThai, setTrangThai] = useState(''); // '', 'HOAN_DON'
+  // Mac dinh: chi hien thi don da hoan trong tab Hoan tra
+  const [trangThai, setTrangThai] = useState('HOAN_DON'); // '', 'HOAN_DON'
   const [tuKhoa, setTuKhoa] = useState('');
   const [tuNgay, setTuNgay] = useState('');
   const [denNgay, setDenNgay] = useState('');
@@ -140,35 +141,35 @@ export function RefundTab() {
             alignItems: 'center',
           }}
         >
-        <span style={{ fontSize: 12, color: '#6b7280' }}>Trang thai don:</span>
-        <button
-          type="button"
-          className="admin-header-btn"
-          onClick={() => setTrangThai('')}
-          style={{
-            padding: '4px 10px',
-            backgroundColor: trangThai ? '#f3f4f6' : '#111827',
-            color: trangThai ? '#111827' : '#ffffff',
-            borderRadius: 999,
-            fontSize: 12,
-          }}
-        >
-          Tat ca
-        </button>
-        <button
-          type="button"
-          className="admin-header-btn"
-          onClick={() => setTrangThai('HOAN_DON')}
-          style={{
-            padding: '4px 10px',
-            backgroundColor: trangThai === 'HOAN_DON' ? '#111827' : '#f3f4f6',
-            color: trangThai === 'HOAN_DON' ? '#ffffff' : '#111827',
-            borderRadius: 999,
-            fontSize: 12,
-          }}
-        >
-          Chi don da hoan
-        </button>
+          <span style={{ fontSize: 12, color: '#6b7280' }}>Trang thai don:</span>
+          <button
+            type="button"
+            className="admin-header-btn"
+            onClick={() => setTrangThai('')}
+            style={{
+              padding: '4px 10px',
+              backgroundColor: trangThai === '' ? '#111827' : '#f3f4f6',
+              color: trangThai === '' ? '#ffffff' : '#111827',
+              borderRadius: 999,
+              fontSize: 12,
+            }}
+          >
+            Tat ca
+          </button>
+          <button
+            type="button"
+            className="admin-header-btn"
+            onClick={() => setTrangThai('HOAN_DON')}
+            style={{
+              padding: '4px 10px',
+              backgroundColor: trangThai === 'HOAN_DON' ? '#111827' : '#f3f4f6',
+              color: trangThai === 'HOAN_DON' ? '#ffffff' : '#111827',
+              borderRadius: 999,
+              fontSize: 12,
+            }}
+          >
+            Chi don da hoan
+          </button>
         </div>
 
         {/* Khoảng ngày */}
