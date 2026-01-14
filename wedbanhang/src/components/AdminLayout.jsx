@@ -15,7 +15,7 @@ export function AdminLayout({ currentTab, onChangeTab, user, onLogout, children 
   return (
     <div className="admin-root">
       <header className="admin-header">
-        <div className="admin-logo">Shop Ban Ghe</div>
+        <div className="admin-logo">Quản Lý</div>
         <div className="admin-header-right">
           <button className="admin-header-btn admin-header-btn--king">Quan tri</button>
           <div className="admin-header-user">

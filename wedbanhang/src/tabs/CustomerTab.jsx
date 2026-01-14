@@ -12,6 +12,8 @@ export function CustomerTab() {
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState('');
   const [selectedCustomer, setSelectedCustomer] = useState(null);
+  const [editableCustomer, setEditableCustomer] = useState(null);
+  const [saving, setSaving] = useState(false);
 
   async function fetchCustomers() {
     try {
@@ -47,6 +49,27 @@ export function CustomerTab() {
     }
   }
 
+  async function handleDeleteCustomer(c) {
+    if (!window.confirm('Ban chac chan muon xoa tai khoan khach hang nay?')) return;
+    try {
+      const token = localStorage.getItem('adminToken');
+      const res = await fetch(`${API_BASE_URL}/admin/khach-hang/${c.id}`, {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.message || `Xoa tai khoan that bai (${res.status})`);
+      }
+      await fetchCustomers();
+    } catch (err) {
+      alert(err.message || 'Khong the xoa tai khoan khach hang');
+    }
+  }
+
   function formatCurrency(v) {
     if (typeof v !== 'number') return '0đ';
     return `${v.toLocaleString('vi-VN')} đ`;
@@ -79,10 +102,52 @@ export function CustomerTab() {
       }
       const data = await res.json();
       setSelectedCustomer(data);
+      setEditableCustomer({
+        hoTen: data.hoTen || '',
+        email: data.email || '',
+        soDienThoai: data.soDienThoai || '',
+        diaChi: data.diaChi || '',
+        vaiTro: data.vaiTro || 'KHACH_HANG',
+        id: data.id,
+      });
     } catch (err) {
       setDetailError(err.message || 'Khong the tai chi tiet khach hang');
     } finally {
       setDetailLoading(false);
+    }
+  }
+
+  async function handleSaveCustomer() {
+    if (!editableCustomer || !editableCustomer.id) return;
+    try {
+      setSaving(true);
+      const token = localStorage.getItem('adminToken');
+      const res = await fetch(`${API_BASE_URL}/admin/khach-hang/${editableCustomer.id}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({
+          hoTen: editableCustomer.hoTen,
+          soDienThoai: editableCustomer.soDienThoai,
+          diaChi: editableCustomer.diaChi,
+          vaiTro: editableCustomer.vaiTro,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.message || `Cap nhat thong tin that bai (${res.status})`);
+      }
+      await fetchCustomers();
+      setDetailOpen(false);
+      setSelectedCustomer(null);
+      setEditableCustomer(null);
+      setDetailError('');
+    } catch (err) {
+      alert(err.message || 'Khong the cap nhat thong tin khach hang');
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -207,17 +272,27 @@ export function CustomerTab() {
                   <td style={{ padding: '8px 10px', borderBottom: '1px solid #f3f4f6', textAlign: 'center' }}>
                     <button
                       className="admin-header-btn"
-                      style={{ marginRight: 4 }}
+                      style={{ marginRight: 4, paddingInline: 8 }}
                       onClick={() => handleViewDetail(c)}
                     >
-                      Xem
+                      {/* icon mat */}
+                      👁️
                     </button>
                     <button
                       className="admin-header-btn"
-                      style={{ backgroundColor: '#fee2e2', color: '#b91c1c' }}
+                      style={{ backgroundColor: '#fee2e2', color: '#b91c1c', paddingInline: 8 }}
                       onClick={() => handleToggleTrangThai(c)}
                     >
-                      {c.trangThai === 1 ? 'Khoa' : 'Mo khoa'}
+                      {/* icon khoa */}
+                      🔒
+                    </button>
+                    <button
+                      className="admin-header-btn"
+                      style={{ marginLeft: 4, backgroundColor: '#b91c1c', color: '#ffffff', paddingInline: 8 }}
+                      onClick={() => handleDeleteCustomer(c)}
+                    >
+                      {/* icon thung rac */}
+                      🗑️
                     </button>
                   </td>
                 </tr>
@@ -288,33 +363,102 @@ export function CustomerTab() {
                 {detailError}
               </div>
             )}
-            {selectedCustomer && !detailLoading && !detailError && (
-              <div style={{ fontSize: 13, display: 'flex', flexDirection: 'column', gap: 6 }}>
-                <div>
-                  <span style={{ fontWeight: 600 }}>Ho ten: </span>
-                  <span>{selectedCustomer.hoTen}</span>
+            {selectedCustomer && !detailLoading && !detailError && editableCustomer && (
+              <div style={{ fontSize: 13, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <span style={{ fontWeight: 600 }}>Ho ten</span>
+                  <input
+                    value={editableCustomer.hoTen}
+                    onChange={(e) =>
+                      setEditableCustomer((prev) => ({ ...prev, hoTen: e.target.value }))
+                    }
+                    style={{
+                      padding: '6px 8px',
+                      borderRadius: 6,
+                      border: '1px solid #e5e7eb',
+                      fontSize: 13,
+                    }}
+                  />
                 </div>
-                <div>
-                  <span style={{ fontWeight: 600 }}>Email: </span>
-                  <span>{selectedCustomer.email}</span>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <span style={{ fontWeight: 600 }}>Email</span>
+                  <input
+                    value={editableCustomer.email}
+                    disabled
+                    style={{
+                      padding: '6px 8px',
+                      borderRadius: 6,
+                      border: '1px solid #e5e7eb',
+                      fontSize: 13,
+                      backgroundColor: '#f9fafb',
+                    }}
+                  />
                 </div>
-                <div>
-                  <span style={{ fontWeight: 600 }}>So dien thoai: </span>
-                  <span>{selectedCustomer.soDienThoai || '-'}</span>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <span style={{ fontWeight: 600 }}>So dien thoai</span>
+                  <input
+                    value={editableCustomer.soDienThoai}
+                    onChange={(e) =>
+                      setEditableCustomer((prev) => ({ ...prev, soDienThoai: e.target.value }))
+                    }
+                    style={{
+                      padding: '6px 8px',
+                      borderRadius: 6,
+                      border: '1px solid #e5e7eb',
+                      fontSize: 13,
+                    }}
+                  />
                 </div>
-                {selectedCustomer.diaChi && (
-                  <div>
-                    <span style={{ fontWeight: 600 }}>Dia chi: </span>
-                    <span>{selectedCustomer.diaChi}</span>
-                  </div>
-                )}
-                <div>
-                  <span style={{ fontWeight: 600 }}>Vai tro: </span>
-                  <span>{selectedCustomer.vaiTro}</span>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <span style={{ fontWeight: 600 }}>Dia chi</span>
+                  <textarea
+                    value={editableCustomer.diaChi}
+                    onChange={(e) =>
+                      setEditableCustomer((prev) => ({ ...prev, diaChi: e.target.value }))
+                    }
+                    rows={2}
+                    style={{
+                      padding: '6px 8px',
+                      borderRadius: 6,
+                      border: '1px solid #e5e7eb',
+                      fontSize: 13,
+                      resize: 'vertical',
+                    }}
+                  />
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <span style={{ fontWeight: 600 }}>Vai tro</span>
+                  <select
+                    value={editableCustomer.vaiTro}
+                    onChange={(e) =>
+                      setEditableCustomer((prev) => ({ ...prev, vaiTro: e.target.value }))
+                    }
+                    style={{
+                      padding: '6px 8px',
+                      borderRadius: 6,
+                      border: '1px solid #e5e7eb',
+                      fontSize: 13,
+                      maxWidth: 200,
+                    }}
+                  >
+                    <option value="KHACH_HANG">KHACH_HANG</option>
+                    <option value="ADMIN">ADMIN</option>
+                  </select>
                 </div>
                 <div>
                   <span style={{ fontWeight: 600 }}>Trang thai: </span>
-                  <span>
+                  <span
+                    style={{
+                      display: 'inline-block',
+                      marginLeft: 4,
+                      padding: '2px 8px',
+                      borderRadius: 999,
+                      fontSize: 12,
+                      backgroundColor:
+                        selectedCustomer.trangThai === 1 ? '#dcfce7' : '#fee2e2',
+                      color: selectedCustomer.trangThai === 1 ? '#166534' : '#b91c1c',
+                    }}
+                  >
                     {selectedCustomer.trangThai === 1 ? 'Hoat dong' : 'Bi khoa'}
                   </span>
                 </div>
@@ -334,6 +478,17 @@ export function CustomerTab() {
                     </span>
                   </div>
                 )}
+                <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 10, gap: 8 }}>
+                  <button
+                    type="button"
+                    className="admin-header-btn"
+                    style={{ backgroundColor: '#111827', color: '#ffffff' }}
+                    disabled={saving}
+                    onClick={handleSaveCustomer}
+                  >
+                    {saving ? 'Dang luu...' : 'Luu thay doi'}
+                  </button>
+                </div>
               </div>
             )}
           </div>
