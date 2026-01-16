@@ -48,6 +48,23 @@ export function MessageTab() {
       const data = await res.json();
       const list = Array.isArray(data) ? data : [];
       setChats(list);
+
+      // khoi tao so tin nhan da xem tu backend (neu co)
+      setLastSeenCounts((prev) => {
+        const next = { ...prev };
+        for (const c of list) {
+          if (c.id) {
+            const seen = typeof c.soTinNhanAdminDaXem === 'number'
+              ? c.soTinNhanAdminDaXem
+              : 0;
+            // chi cap nhat neu chua co gia tri local, tranh mat thong tin sau khi admin vua mo chat
+            if (next[c.id] == null) {
+              next[c.id] = seen;
+            }
+          }
+        }
+        return next;
+      });
     } catch (err) {
       setListError(err.message || 'Khong the tai danh sach chat');
     } finally {
