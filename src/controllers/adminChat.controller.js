@@ -29,6 +29,7 @@ async function danhSachChat(req, res, next) {
             }
           : null,
         soTinNhan: c.tin_nhan.length,
+        soTinNhanAdminDaXem: c.so_tin_nhan_admin_da_xem || 0,
         ngayTao: c.ngay_tao,
         ngayCapNhat: c.ngay_cap_nhat,
       }))
@@ -54,6 +55,12 @@ async function xemTinNhanAdmin(req, res, next) {
     if (!chat) {
       return res.status(404).json({ message: 'Khong tim thay cuoc chat' });
     }
+
+    // Admin da xem tat ca tin nhan hien co -> cap nhat so_tin_nhan_admin_da_xem
+    const currentCount = Array.isArray(chat.tin_nhan) ? chat.tin_nhan.length : 0;
+    chat.so_tin_nhan_admin_da_xem = currentCount;
+    chat.ngay_cap_nhat = new Date();
+    await chat.save();
 
     res.json({
       id: chat._id,
