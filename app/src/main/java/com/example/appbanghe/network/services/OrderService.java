@@ -1,6 +1,8 @@
 package com.example.appbanghe.network.services;
 
+import com.example.appbanghe.network.dto.CancelOrderRequest;
 import com.example.appbanghe.network.dto.CreateOrderRequest;
+import com.example.appbanghe.network.dto.RefundOrderRequest;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
@@ -22,10 +24,13 @@ public interface OrderService {
     Call<JsonObject> chiTietDonHang(@Path("orderId") String orderId);
 
     @POST("don-hang/{orderId}/huy")
-    Call<JsonObject> huyDon(@Path("orderId") String orderId);
+    Call<JsonObject> huyDon(@Path("orderId") String orderId, @Body CancelOrderRequest body);
 
     @POST("don-hang/{orderId}/xac-nhan-da-nhan")
     Call<JsonObject> xacNhanDaNhan(@Path("orderId") String orderId);
+
+    @POST("don-hang/{orderId}/hoan")
+    Call<JsonObject> hoanDon(@Path("orderId") String orderId, @Body RefundOrderRequest body);
 
     @GET("don-hang/{orderId}/thanh-toan")
     Call<JsonObject> trangThaiThanhToan(@Path("orderId") String orderId);

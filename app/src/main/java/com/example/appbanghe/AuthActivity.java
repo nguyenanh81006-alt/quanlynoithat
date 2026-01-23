@@ -83,14 +83,17 @@ public class AuthActivity extends AppCompatActivity {
         tabRegister.setOnClickListener(v -> setMode(false));
 
         primaryButton.setOnClickListener(v -> {
+            Toast.makeText(AuthActivity.this, isLogin ? "Đang đăng nhập..." : "Đang đăng ký...", Toast.LENGTH_SHORT).show();
             if (isLogin) {
                 if (!validateLogin()) {
+                    Toast.makeText(AuthActivity.this, "Vui lòng kiểm tra lại email/mật khẩu", Toast.LENGTH_SHORT).show();
                     return;
                 }
 
                 doLogin();
             } else {
                 if (!validateRegister()) {
+                    Toast.makeText(AuthActivity.this, "Vui lòng kiểm tra lại thông tin đăng ký", Toast.LENGTH_SHORT).show();
                     return;
                 }
 
@@ -137,15 +140,15 @@ public class AuthActivity extends AppCompatActivity {
 
         if (!isValidEmail(email)) {
             if (emailInput != null) {
-                emailInput.setError("Email phải có @ và .com");
+                emailInput.setError("Email không hợp lệ");
                 emailInput.requestFocus();
             }
             ok = false;
         }
 
-        if (!hasAtLeastNDigits(password, 3)) {
+        if (password == null || password.length() < 3) {
             if (passwordInput != null) {
-                passwordInput.setError("Mật khẩu phải có ít nhất 3 chữ số");
+                passwordInput.setError("Mật khẩu phải có ít nhất 3 ký tự");
                 if (ok) {
                     passwordInput.requestFocus();
                 }
@@ -176,7 +179,7 @@ public class AuthActivity extends AppCompatActivity {
 
         if (!isValidEmail(email)) {
             if (emailInput != null) {
-                emailInput.setError("Email phải có @ và .com");
+                emailInput.setError("Email không hợp lệ");
                 if (ok) {
                     emailInput.requestFocus();
                 }
@@ -194,9 +197,9 @@ public class AuthActivity extends AppCompatActivity {
             ok = false;
         }
 
-        if (!hasAtLeastNDigits(password, 3)) {
+        if (password == null || password.length() < 3) {
             if (passwordInput != null) {
-                passwordInput.setError("Mật khẩu phải có ít nhất 3 chữ số");
+                passwordInput.setError("Mật khẩu phải có ít nhất 3 ký tự");
                 if (ok) {
                     passwordInput.requestFocus();
                 }
@@ -318,7 +321,7 @@ public class AuthActivity extends AppCompatActivity {
     }
 
     private boolean isValidEmail(String email) {
-        return email != null && email.contains("@") && email.contains(".com");
+        return email != null && email.contains("@") && email.contains(".");
     }
 
     private String extractToken(JsonObject body) {

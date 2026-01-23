@@ -211,6 +211,63 @@ public class CheckoutActivity extends AppCompatActivity {
     }
 
     private void showVisaDialog(String orderId) {
+        VisaCardStorage.VisaCard c1 = VisaCardStorage.getCard(this, 1);
+        VisaCardStorage.VisaCard c2 = VisaCardStorage.getCard(this, 2);
+        if (c1 == null && c2 == null) {
+            Toast.makeText(this, "Bạn chưa lưu thẻ. Vui lòng vào Tài Khoản > Thẻ Thanh Toán để thêm thẻ", Toast.LENGTH_SHORT).show();
+            startActivity(new Intent(this, AccountActivity.class));
+            return;
+        }
+
+        if (c1 != null && c2 == null) {
+            doVisaPayment(orderId, c1.soThe, c1.tenChuThe, c1.thangHetHan, c1.namHetHan, c1.cvv, null);
+            return;
+        }
+        if (c2 != null && c1 == null) {
+            doVisaPayment(orderId, c2.soThe, c2.tenChuThe, c2.thangHetHan, c2.namHetHan, c2.cvv, null);
+            return;
+        }
+
+        StringBuilder sb = new StringBuilder();
+        if (c1 != null) {
+            sb.append("Thẻ 1: ").append(c1.masked());
+            if (c1.tenChuThe != null && !c1.tenChuThe.trim().isEmpty()) {
+                sb.append(" - ").append(c1.tenChuThe.trim());
+            }
+        }
+        final String label1 = sb.length() == 0 ? "Thẻ 1" : sb.toString();
+
+        sb.setLength(0);
+        if (c2 != null) {
+            sb.append("Thẻ 2: ").append(c2.masked());
+            if (c2.tenChuThe != null && !c2.tenChuThe.trim().isEmpty()) {
+                sb.append(" - ").append(c2.tenChuThe.trim());
+            }
+        }
+        final String label2 = sb.length() == 0 ? "Thẻ 2" : sb.toString();
+
+        java.util.ArrayList<String> options = new java.util.ArrayList<>();
+        java.util.ArrayList<Integer> slots = new java.util.ArrayList<>();
+        options.add(label1);
+        slots.add(1);
+        options.add(label2);
+        slots.add(2);
+
+        final int[] selected = new int[]{0};
+        new AlertDialog.Builder(this)
+                .setTitle("Chọn thẻ thanh toán")
+                .setSingleChoiceItems(options.toArray(new String[0]), 0, (d, which) -> selected[0] = which)
+                .setNegativeButton("Đóng", (d, w) -> d.dismiss())
+                .setPositiveButton("Tiếp tục", (d, w) -> {
+                    int slot = slots.get(selected[0]);
+                    VisaCardStorage.VisaCard card = VisaCardStorage.getCard(CheckoutActivity.this, slot);
+                    if (card == null) return;
+                    doVisaPayment(orderId, card.soThe, card.tenChuThe, card.thangHetHan, card.namHetHan, card.cvv, null);
+                })
+                .show();
+    }
+
+    private void showVisaDialogManual(String orderId) {
         View v = LayoutInflater.from(this).inflate(R.layout.dialog_visa_payment, null, false);
 
         TextView tvTotal = v.findViewById(R.id.tv_total_amount);

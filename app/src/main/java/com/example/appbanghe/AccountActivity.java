@@ -1,12 +1,17 @@
 package com.example.appbanghe;
 
 import android.os.Bundle;
+import android.text.InputType;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
@@ -35,6 +40,9 @@ public class AccountActivity extends AppCompatActivity {
     private EditText etOldPassword;
     private EditText etNewPassword;
     private EditText etConfirmPassword;
+
+    private TextView tvCard1;
+    private TextView tvCard2;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -71,7 +79,166 @@ public class AccountActivity extends AppCompatActivity {
             btnChangePass.setOnClickListener(v -> doChangePassword());
         }
 
+        tvCard1 = findViewById(R.id.tv_card_1);
+        tvCard2 = findViewById(R.id.tv_card_2);
+
+        Button btnCard1Edit = findViewById(R.id.btn_card_1_edit);
+        if (btnCard1Edit != null) {
+            btnCard1Edit.setOnClickListener(v -> showEditCardDialog(1));
+        }
+        Button btnCard1Clear = findViewById(R.id.btn_card_1_clear);
+        if (btnCard1Clear != null) {
+            btnCard1Clear.setOnClickListener(v -> {
+                VisaCardStorage.clearCard(AccountActivity.this, 1);
+                refreshCards();
+            });
+        }
+
+        Button btnCard2Edit = findViewById(R.id.btn_card_2_edit);
+        if (btnCard2Edit != null) {
+            btnCard2Edit.setOnClickListener(v -> showEditCardDialog(2));
+        }
+        Button btnCard2Clear = findViewById(R.id.btn_card_2_clear);
+        if (btnCard2Clear != null) {
+            btnCard2Clear.setOnClickListener(v -> {
+                VisaCardStorage.clearCard(AccountActivity.this, 2);
+                refreshCards();
+            });
+        }
+
         loadProfile();
+        refreshCards();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        refreshCards();
+    }
+
+    private void refreshCards() {
+        VisaCardStorage.VisaCard c1 = VisaCardStorage.getCard(this, 1);
+        VisaCardStorage.VisaCard c2 = VisaCardStorage.getCard(this, 2);
+
+        if (tvCard1 != null) {
+            if (c1 == null) {
+                tvCard1.setText("Chưa có thẻ");
+            } else {
+                String name = c1.tenChuThe == null ? "" : c1.tenChuThe.trim();
+                tvCard1.setText(c1.masked() + (name.isEmpty() ? "" : (" - " + name)));
+            }
+        }
+        if (tvCard2 != null) {
+            if (c2 == null) {
+                tvCard2.setText("Chưa có thẻ");
+            } else {
+                String name = c2.tenChuThe == null ? "" : c2.tenChuThe.trim();
+                tvCard2.setText(c2.masked() + (name.isEmpty() ? "" : (" - " + name)));
+            }
+        }
+    }
+
+    private void showEditCardDialog(int slot) {
+        VisaCardStorage.VisaCard existing = VisaCardStorage.getCard(this, slot);
+
+        final EditText etSoThe = new EditText(this);
+        etSoThe.setHint("Số thẻ VISA");
+        etSoThe.setInputType(InputType.TYPE_CLASS_NUMBER);
+
+        final EditText etTen = new EditText(this);
+        etTen.setHint("Tên chủ thẻ");
+        etTen.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PERSON_NAME);
+
+        final EditText etMM = new EditText(this);
+        etMM.setHint("Tháng hết hạn (MM)");
+        etMM.setInputType(InputType.TYPE_CLASS_NUMBER);
+
+        final EditText etYY = new EditText(this);
+        etYY.setHint("Năm hết hạn (YYYY)");
+        etYY.setInputType(InputType.TYPE_CLASS_NUMBER);
+
+        final EditText etCvv = new EditText(this);
+        etCvv.setHint("CVV");
+        etCvv.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+
+        if (existing != null) {
+            if (existing.soThe != null) etSoThe.setText(existing.soThe);
+            if (existing.tenChuThe != null) etTen.setText(existing.tenChuThe);
+            if (existing.thangHetHan > 0) etMM.setText(String.valueOf(existing.thangHetHan));
+            if (existing.namHetHan > 0) etYY.setText(String.valueOf(existing.namHetHan));
+            if (existing.cvv != null) etCvv.setText(existing.cvv);
+        }
+
+        LinearLayout container = new LinearLayout(this);
+        container.setOrientation(LinearLayout.VERTICAL);
+        int pad = (int) (16 * getResources().getDisplayMetrics().density);
+        container.setPadding(pad, pad, pad, 0);
+        container.addView(etSoThe);
+        container.addView(etTen);
+        container.addView(etMM);
+        container.addView(etYY);
+        container.addView(etCvv);
+
+        ScrollView scrollView = new ScrollView(this);
+        scrollView.addView(container);
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(slot == 2 ? "Thẻ 2" : "Thẻ 1")
+                .setView(scrollView)
+                .setNegativeButton("Đóng", (d, w) -> d.dismiss())
+                .setPositiveButton("Lưu", null)
+                .create();
+
+        dialog.setOnShowListener(d -> {
+            Button btnPositive = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+            if (btnPositive != null) {
+                btnPositive.setOnClickListener(v -> {
+                    String soThe = etSoThe.getText() == null ? "" : etSoThe.getText().toString().trim();
+                    String ten = etTen.getText() == null ? "" : etTen.getText().toString().trim();
+                    String mmRaw = etMM.getText() == null ? "" : etMM.getText().toString().trim();
+                    String yyRaw = etYY.getText() == null ? "" : etYY.getText().toString().trim();
+                    String cvv = etCvv.getText() == null ? "" : etCvv.getText().toString().trim();
+
+                    if (soThe.isEmpty() || soThe.length() < 12) {
+                        Toast.makeText(AccountActivity.this, "Vui lòng nhập số thẻ hợp lệ", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    if (ten.isEmpty()) {
+                        Toast.makeText(AccountActivity.this, "Vui lòng nhập tên chủ thẻ", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+
+                    int mm;
+                    int yy;
+                    try {
+                        mm = Integer.parseInt(mmRaw);
+                        yy = Integer.parseInt(yyRaw);
+                    } catch (Exception e) {
+                        Toast.makeText(AccountActivity.this, "Vui lòng nhập tháng/năm hợp lệ", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    if (mm < 1 || mm > 12) {
+                        Toast.makeText(AccountActivity.this, "Tháng hết hạn không hợp lệ", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    int currentYear = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR);
+                    if (yy < currentYear) {
+                        Toast.makeText(AccountActivity.this, "Năm hết hạn không hợp lệ", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    if (cvv.isEmpty() || cvv.length() < 3) {
+                        Toast.makeText(AccountActivity.this, "Vui lòng nhập CVV hợp lệ", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+
+                    VisaCardStorage.saveCard(AccountActivity.this, slot, new VisaCardStorage.VisaCard(soThe, ten, mm, yy, cvv));
+                    refreshCards();
+                    dialog.dismiss();
+                });
+            }
+        });
+
+        dialog.show();
     }
 
     private void loadProfile() {

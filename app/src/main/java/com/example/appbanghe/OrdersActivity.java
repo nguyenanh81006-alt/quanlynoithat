@@ -1,8 +1,13 @@
 package com.example.appbanghe;
 
+import android.content.Intent;
+import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.TextView;
@@ -18,11 +23,16 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.appbanghe.network.ApiClient;
+import com.example.appbanghe.network.dto.CancelOrderRequest;
+import com.example.appbanghe.network.dto.RefundOrderRequest;
 import com.example.appbanghe.network.services.OrderService;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.Gson;
+
+import java.util.HashSet;
+import java.util.Set;
 
 import retrofit2.Call;
 import retrofit2.Callback;
@@ -30,6 +40,10 @@ import retrofit2.Response;
 import okhttp3.ResponseBody;
 
 public class OrdersActivity extends AppCompatActivity {
+
+    private static final String PREFS_LOCAL_REFUND = "local_refund";
+    private static final String KEY_REFUND_IDS = "refund_ids";
+    private static final String KEY_REFUND_REASON_PREFIX = "refund_reason_";
 
     private View emptyContainer;
     private View contentContainer;
@@ -80,6 +94,8 @@ public class OrdersActivity extends AppCompatActivity {
                     return;
                 }
 
+                applyLocalRefundOverride(items);
+
                 adapter.setItems(items);
                 showContent();
             }
@@ -88,6 +104,118 @@ public class OrdersActivity extends AppCompatActivity {
             public void onFailure(Call<JsonElement> call, Throwable t) {
                 Toast.makeText(OrdersActivity.this, "Lỗi mạng: " + t.getMessage(), Toast.LENGTH_SHORT).show();
                 showEmpty();
+            }
+        });
+    }
+
+    private void applyLocalRefundOverride(JsonArray items) {
+        Set<String> ids = getLocalRefundIds();
+        if (ids == null || ids.isEmpty() || items == null) return;
+
+        for (int i = 0; i < items.size(); i++) {
+            JsonElement el = items.get(i);
+            if (el == null || !el.isJsonObject()) continue;
+            JsonObject obj = el.getAsJsonObject();
+
+            String id = getString(obj, "id", "_id", "ma", "maDonHang", "code", "donHangId", "orderId");
+            if (id.isEmpty()) continue;
+
+            if (ids.contains(id)) {
+                obj.addProperty("trangThaiDonHang", "CHO_XU_LY_HOAN");
+                obj.addProperty("trangThai", "CHO_XU_LY_HOAN");
+                obj.addProperty("status", "CHO_XU_LY_HOAN");
+            }
+        }
+    }
+
+    private Set<String> getLocalRefundIds() {
+        SharedPreferences prefs = getSharedPreferences(PREFS_LOCAL_REFUND, MODE_PRIVATE);
+        Set<String> raw = prefs.getStringSet(KEY_REFUND_IDS, null);
+        return raw == null ? new HashSet<>() : new HashSet<>(raw);
+    }
+
+    private void markLocalRefundRequested(String orderId, String reason) {
+        if (orderId == null || orderId.trim().isEmpty()) return;
+        SharedPreferences prefs = getSharedPreferences(PREFS_LOCAL_REFUND, MODE_PRIVATE);
+        Set<String> ids = getLocalRefundIds();
+        ids.add(orderId);
+        SharedPreferences.Editor ed = prefs.edit();
+        ed.putStringSet(KEY_REFUND_IDS, ids);
+        if (reason != null) {
+            ed.putString(KEY_REFUND_REASON_PREFIX + orderId, reason);
+        }
+        ed.apply();
+    }
+
+    private String getLocalRefundReason(String orderId) {
+        if (orderId == null || orderId.trim().isEmpty()) return "";
+        SharedPreferences prefs = getSharedPreferences(PREFS_LOCAL_REFUND, MODE_PRIVATE);
+        String v = prefs.getString(KEY_REFUND_REASON_PREFIX + orderId, "");
+        return v == null ? "" : v;
+    }
+
+    private void showCancelReasonDialog(String orderId, AlertDialog parentDialog) {
+        final String[] reasons = new String[]{
+                "Đổi ý",
+                "Đặt nhầm sản phẩm",
+                "Muốn thay đổi địa chỉ/SDT",
+                "Tìm được giá tốt hơn",
+                "Khác (tự nhập)"
+        };
+
+        final int[] selected = new int[]{0};
+        final EditText etCustom = new EditText(this);
+        etCustom.setHint("Nhập lý do hủy");
+        etCustom.setVisibility(View.GONE);
+
+        LinearLayout container = new LinearLayout(this);
+        container.setOrientation(LinearLayout.VERTICAL);
+        int pad = (int) (16 * getResources().getDisplayMetrics().density);
+        container.setPadding(pad, pad, pad, 0);
+        container.addView(etCustom);
+
+        new AlertDialog.Builder(this)
+                .setTitle("Hủy đơn")
+                .setSingleChoiceItems(reasons, 0, (d, which) -> {
+                    selected[0] = which;
+                    boolean isCustom = which == reasons.length - 1;
+                    etCustom.setVisibility(isCustom ? View.VISIBLE : View.GONE);
+                })
+                .setView(container)
+                .setNegativeButton("Đóng", (d, w) -> d.dismiss())
+                .setPositiveButton("Hủy đơn", (d, w) -> {
+                    String reason = reasons[selected[0]];
+                    if (selected[0] == reasons.length - 1) {
+                        String custom = etCustom.getText() == null ? "" : etCustom.getText().toString().trim();
+                        if (custom.isEmpty()) {
+                            Toast.makeText(this, "Vui lòng nhập lý do", Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        reason = custom;
+                    }
+                    cancelOrder(orderId, reason, parentDialog);
+                })
+                .show();
+    }
+
+    private void cancelOrder(String orderId, String reason, AlertDialog dialog) {
+        OrderService service = ApiClient.createService(this, OrderService.class);
+        service.huyDon(orderId, new CancelOrderRequest(reason)).enqueue(new Callback<JsonObject>() {
+            @Override
+            public void onResponse(Call<JsonObject> call, Response<JsonObject> response) {
+                if (!response.isSuccessful()) {
+                    String msg = extractErrorMessage(response);
+                    Toast.makeText(OrdersActivity.this, msg.isEmpty() ? ("Hủy đơn thất bại: HTTP " + response.code()) : msg, Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                Toast.makeText(OrdersActivity.this, "Đã hủy đơn", Toast.LENGTH_SHORT).show();
+                if (dialog != null) dialog.dismiss();
+                loadOrders();
+            }
+
+            @Override
+            public void onFailure(Call<JsonObject> call, Throwable t) {
+                Toast.makeText(OrdersActivity.this, "Lỗi mạng: " + t.getMessage(), Toast.LENGTH_SHORT).show();
             }
         });
     }
@@ -154,7 +282,16 @@ public class OrdersActivity extends AppCompatActivity {
         TextView tvPhone = v.findViewById(R.id.tv_detail_phone);
         TextView tvAddress = v.findViewById(R.id.tv_detail_address);
         TextView tvTotal = v.findViewById(R.id.tv_detail_total);
+        View layoutReason = v.findViewById(R.id.layout_reason);
+        TextView tvReasonLabel = v.findViewById(R.id.tv_detail_reason_label);
+        TextView tvReasonValue = v.findViewById(R.id.tv_detail_reason_value);
+        Button btnCancel = v.findViewById(R.id.btn_cancel_order);
+        Button btnRefund = v.findViewById(R.id.btn_refund_order);
         Button btnConfirm = v.findViewById(R.id.btn_confirm_received);
+
+        final String[] orderStatusHolder = new String[]{""};
+        final String[] paymentMethodHolder = new String[]{""};
+        final String[] paymentStatusHolder = new String[]{""};
 
         if (tvId != null) tvId.setText(orderId);
 
@@ -168,6 +305,14 @@ public class OrdersActivity extends AppCompatActivity {
 
         if (btnConfirm != null) {
             btnConfirm.setOnClickListener(x -> confirmReceived(orderId, dialog));
+        }
+
+        if (btnCancel != null) {
+            btnCancel.setOnClickListener(x -> showCancelReasonDialog(orderId, dialog));
+        }
+
+        if (btnRefund != null) {
+            btnRefund.setOnClickListener(x -> showRefundDialog(orderId, paymentMethodHolder[0], paymentStatusHolder[0]));
         }
 
         dialog.show();
@@ -186,9 +331,23 @@ public class OrdersActivity extends AppCompatActivity {
                 String ngayTao = getString(data, "ngayTao", "ngay_tao", "createdAt");
                 String trangThai = getString(data, "trangThaiDonHang", "trang_thai_don_hang", "trangThai");
                 String diaChi = getString(data, "diaChiGiaoHang", "dia_chi_giao_hang", "diaChi");
-                String sdt = "";
-                if (data.has("khachHang") && data.get("khachHang").isJsonObject()) {
-                    sdt = getString(data.getAsJsonObject("khachHang"), "soDienThoai", "so_dien_thoai", "phone");
+                String sdt = getString(data, "soDienThoai", "so_dien_thoai", "sdt", "phone");
+                if ((sdt == null || sdt.trim().isEmpty()) && data.has("khachHang") && data.get("khachHang").isJsonObject()) {
+                    sdt = getString(data.getAsJsonObject("khachHang"), "soDienThoai", "so_dien_thoai", "sdt", "phone");
+                }
+                if ((sdt == null || sdt.trim().isEmpty()) && data.has("nguoiDung") && data.get("nguoiDung").isJsonObject()) {
+                    sdt = getString(data.getAsJsonObject("nguoiDung"), "soDienThoai", "so_dien_thoai", "sdt", "phone");
+                }
+
+                String lyDoHuy = getString(data, "lyDoHuy", "ly_do_huy");
+                String lyDoHoan = getString(data, "lyDoHoan", "ly_do_hoan");
+
+                Set<String> localRefundIds = getLocalRefundIds();
+                if (localRefundIds.contains(orderId)) {
+                    trangThai = "CHO_XU_LY_HOAN";
+                    if (lyDoHoan == null || lyDoHoan.trim().isEmpty()) {
+                        lyDoHoan = getLocalRefundReason(orderId);
+                    }
                 }
 
                 if (tvDate != null) tvDate.setText(ngayTao);
@@ -196,14 +355,29 @@ public class OrdersActivity extends AppCompatActivity {
                 if (tvPhone != null) tvPhone.setText(sdt);
                 if (tvTotal != null) tvTotal.setText(formatMoney(getLong(data, "tongTien", "tong_tien")));
 
+                if (layoutReason != null && tvReasonLabel != null && tvReasonValue != null) {
+                    String st = trangThai == null ? "" : trangThai.trim();
+                    if ("HUY".equals(st) && lyDoHuy != null && !lyDoHuy.trim().isEmpty()) {
+                        layoutReason.setVisibility(View.VISIBLE);
+                        tvReasonLabel.setText("Lý do hủy");
+                        tvReasonValue.setText(lyDoHuy);
+                    } else if (("CHO_XU_LY_HOAN".equals(st) || "HOAN_DON".equals(st)) && lyDoHoan != null && !lyDoHoan.trim().isEmpty()) {
+                        layoutReason.setVisibility(View.VISIBLE);
+                        tvReasonLabel.setText("Lý do hoàn đơn");
+                        tvReasonValue.setText(lyDoHoan);
+                    } else {
+                        layoutReason.setVisibility(View.GONE);
+                    }
+                }
+
                 if (tvStatus != null) {
                     tvStatus.setText(toOrderStatusLabel(trangThai));
                     applyOrderStatusStyle(tvStatus, trangThai);
                 }
 
-                if (btnConfirm != null) {
-                    btnConfirm.setVisibility("DA_GIAO_CHO_XAC_NHAN".equals(trangThai) ? View.VISIBLE : View.GONE);
-                }
+                orderStatusHolder[0] = trangThai;
+
+                updateActionButtons(btnCancel, btnConfirm, btnRefund, orderStatusHolder[0], paymentMethodHolder[0], paymentStatusHolder[0]);
             }
 
             @Override
@@ -226,6 +400,10 @@ public class OrdersActivity extends AppCompatActivity {
                 if (tvPayment != null) {
                     tvPayment.setText(methodLabel + (payLabel.isEmpty() ? "" : (" - " + payLabel)));
                 }
+
+                paymentMethodHolder[0] = method;
+                paymentStatusHolder[0] = status;
+                updateActionButtons(btnCancel, btnConfirm, btnRefund, orderStatusHolder[0], paymentMethodHolder[0], paymentStatusHolder[0]);
             }
 
             @Override
@@ -245,6 +423,288 @@ public class OrdersActivity extends AppCompatActivity {
                     return;
                 }
                 Toast.makeText(OrdersActivity.this, "Đã xác nhận nhận hàng", Toast.LENGTH_SHORT).show();
+                if (dialog != null) dialog.dismiss();
+                loadOrders();
+            }
+
+            @Override
+            public void onFailure(Call<JsonObject> call, Throwable t) {
+                Toast.makeText(OrdersActivity.this, "Lỗi mạng: " + t.getMessage(), Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+
+    private void updateActionButtons(Button btnCancel, Button btnConfirm, Button btnRefund, String orderStatus, String paymentMethod, String paymentStatus) {
+        String os = orderStatus == null ? "" : orderStatus.trim();
+        String pm = paymentMethod == null ? "" : paymentMethod.trim();
+        String ps = paymentStatus == null ? "" : paymentStatus.trim();
+
+        if (btnCancel != null) {
+            boolean canCancel = "CHO_XAC_NHAN".equals(os);
+            btnCancel.setVisibility(canCancel ? View.VISIBLE : View.GONE);
+        }
+
+        if (btnConfirm != null) {
+            btnConfirm.setVisibility("DA_GIAO_CHO_XAC_NHAN".equals(os) ? View.VISIBLE : View.GONE);
+        }
+
+        if (btnRefund != null) {
+            boolean canRefund = "THANH_CONG".equals(os);
+            if ("CHO_XU_LY_HOAN".equals(os) || "HOAN_DON".equals(os) || "HUY".equals(os)) {
+                canRefund = false;
+            }
+            btnRefund.setVisibility(canRefund ? View.VISIBLE : View.GONE);
+        }
+    }
+
+    private void showRefundDialog(String orderId, String paymentMethod, String paymentStatus) {
+        String pm = paymentMethod == null ? "" : paymentMethod.trim();
+        String ps = paymentStatus == null ? "" : paymentStatus.trim();
+
+        if (!"DA_THANH_TOAN".equals(ps)) {
+            Toast.makeText(this, "Chỉ hỗ trợ hoàn đơn khi đơn đã thanh toán", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        final String[] reasons = new String[]{
+                "Sản phẩm lỗi/hư hỏng",
+                "Giao sai sản phẩm",
+                "Không đúng mô tả",
+                "Đổi ý",
+                "Khác (tự nhập)"
+        };
+
+        final int[] selected = new int[]{0};
+        final EditText etCustom = new EditText(this);
+        etCustom.setHint("Nhập lý do");
+        etCustom.setVisibility(View.GONE);
+
+        LinearLayout container = new LinearLayout(this);
+        container.setOrientation(LinearLayout.VERTICAL);
+        int pad = (int) (16 * getResources().getDisplayMetrics().density);
+        container.setPadding(pad, pad, pad, 0);
+        container.addView(etCustom);
+
+        ScrollView scrollView = new ScrollView(this);
+        scrollView.addView(container);
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("Hoàn đơn")
+                .setSingleChoiceItems(reasons, 0, (d, which) -> {
+                    selected[0] = which;
+                    boolean isCustom = which == reasons.length - 1;
+                    etCustom.setVisibility(isCustom ? View.VISIBLE : View.GONE);
+                })
+                .setView(scrollView)
+                .setNegativeButton("Đóng", (d, w) -> d.dismiss())
+                .setPositiveButton("Gửi yêu cầu", null)
+                .create();
+
+        dialog.setOnShowListener(d -> {
+            Button btnPositive = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+            if (btnPositive != null) {
+                btnPositive.setOnClickListener(v -> {
+                    String reason = reasons[selected[0]];
+                    if (selected[0] == reasons.length - 1) {
+                        String custom = etCustom.getText() == null ? "" : etCustom.getText().toString().trim();
+                        if (custom.isEmpty()) {
+                            Toast.makeText(this, "Vui lòng nhập lý do", Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        reason = custom;
+                    }
+
+                    if ("COD".equals(pm)) {
+                        dialog.dismiss();
+                        showVisaInfoDialog(orderId, reason);
+                        return;
+                    }
+
+                    requestRefund(orderId, reason, null, dialog);
+                });
+            }
+        });
+
+        dialog.show();
+    }
+
+    private void showVisaInfoDialog(String orderId, String reason) {
+        VisaCardStorage.VisaCard c1 = VisaCardStorage.getCard(this, 1);
+        VisaCardStorage.VisaCard c2 = VisaCardStorage.getCard(this, 2);
+        if (c1 == null && c2 == null) {
+            Toast.makeText(this, "Bạn chưa lưu thẻ. Vui lòng vào Tài Khoản > Thẻ Thanh Toán để thêm thẻ", Toast.LENGTH_SHORT).show();
+            startActivity(new Intent(this, AccountActivity.class));
+            return;
+        }
+
+        if (c1 != null && c2 == null) {
+            RefundOrderRequest.VisaInfo visaInfo = new RefundOrderRequest.VisaInfo(c1.soThe, c1.tenChuThe, c1.thangHetHan, c1.namHetHan, c1.cvv);
+            requestRefund(orderId, reason, visaInfo, null);
+            return;
+        }
+        if (c2 != null && c1 == null) {
+            RefundOrderRequest.VisaInfo visaInfo = new RefundOrderRequest.VisaInfo(c2.soThe, c2.tenChuThe, c2.thangHetHan, c2.namHetHan, c2.cvv);
+            requestRefund(orderId, reason, visaInfo, null);
+            return;
+        }
+
+        StringBuilder sb = new StringBuilder();
+        if (c1 != null) {
+            sb.append("Thẻ 1: ").append(c1.masked());
+            if (c1.tenChuThe != null && !c1.tenChuThe.trim().isEmpty()) {
+                sb.append(" - ").append(c1.tenChuThe.trim());
+            }
+        }
+        final String label1 = sb.length() == 0 ? "Thẻ 1" : sb.toString();
+
+        sb.setLength(0);
+        if (c2 != null) {
+            sb.append("Thẻ 2: ").append(c2.masked());
+            if (c2.tenChuThe != null && !c2.tenChuThe.trim().isEmpty()) {
+                sb.append(" - ").append(c2.tenChuThe.trim());
+            }
+        }
+        final String label2 = sb.length() == 0 ? "Thẻ 2" : sb.toString();
+
+        java.util.ArrayList<String> options = new java.util.ArrayList<>();
+        java.util.ArrayList<Integer> slots = new java.util.ArrayList<>();
+        options.add(label1);
+        slots.add(1);
+        options.add(label2);
+        slots.add(2);
+
+        final int[] selected = new int[]{0};
+        new AlertDialog.Builder(this)
+                .setTitle("Chọn thẻ hoàn tiền")
+                .setSingleChoiceItems(options.toArray(new String[0]), 0, (d, which) -> selected[0] = which)
+                .setNegativeButton("Đóng", (d, w) -> d.dismiss())
+                .setPositiveButton("Tiếp tục", (d, w) -> {
+                    int slot = slots.get(selected[0]);
+                    VisaCardStorage.VisaCard card = VisaCardStorage.getCard(OrdersActivity.this, slot);
+                    if (card == null) return;
+                    RefundOrderRequest.VisaInfo visaInfo = new RefundOrderRequest.VisaInfo(card.soThe, card.tenChuThe, card.thangHetHan, card.namHetHan, card.cvv);
+                    requestRefund(orderId, reason, visaInfo, null);
+                })
+                .show();
+    }
+
+    private void showVisaInfoDialogManual(String orderId, String reason) {
+        final EditText etCardNumber = new EditText(this);
+        etCardNumber.setHint("Số thẻ VISA");
+        final EditText etCardName = new EditText(this);
+        etCardName.setHint("Tên chủ thẻ");
+        final EditText etExpMonth = new EditText(this);
+        etExpMonth.setHint("Tháng hết hạn (MM)");
+        final EditText etExpYear = new EditText(this);
+        etExpYear.setHint("Năm hết hạn (YYYY)");
+        final EditText etCvv = new EditText(this);
+        etCvv.setHint("CVV");
+
+        etCardNumber.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        etCardName.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PERSON_NAME);
+        etExpMonth.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        etExpYear.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        etCvv.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+
+        LinearLayout container = new LinearLayout(this);
+        container.setOrientation(LinearLayout.VERTICAL);
+        int pad = (int) (16 * getResources().getDisplayMetrics().density);
+        container.setPadding(pad, pad, pad, 0);
+
+        container.addView(etCardNumber);
+        container.addView(etCardName);
+        container.addView(etExpMonth);
+        container.addView(etExpYear);
+        container.addView(etCvv);
+
+        ScrollView scrollView = new ScrollView(this);
+        scrollView.addView(container);
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("Thông tin thẻ VISA")
+                .setMessage("Cần nhập thẻ VISA để hoàn tiền")
+                .setView(scrollView)
+                .setNegativeButton("Đóng", (d, w) -> d.dismiss())
+                .setPositiveButton("Gửi yêu cầu", null)
+                .create();
+
+        dialog.setOnShowListener(d -> {
+            Button btnPositive = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+            if (btnPositive != null) {
+                btnPositive.setOnClickListener(v -> {
+                    String soThe = etCardNumber.getText() == null ? "" : etCardNumber.getText().toString().trim();
+                    String tenChuThe = etCardName.getText() == null ? "" : etCardName.getText().toString().trim();
+                    String mmRaw = etExpMonth.getText() == null ? "" : etExpMonth.getText().toString().trim();
+                    String yyRaw = etExpYear.getText() == null ? "" : etExpYear.getText().toString().trim();
+                    String cvv = etCvv.getText() == null ? "" : etCvv.getText().toString().trim();
+
+                    if (soThe.isEmpty() || soThe.length() < 12) {
+                        Toast.makeText(this, "Vui lòng nhập số thẻ hợp lệ", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    if (tenChuThe.isEmpty()) {
+                        Toast.makeText(this, "Vui lòng nhập tên chủ thẻ", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+
+                    int mm;
+                    int yy;
+                    try {
+                        mm = Integer.parseInt(mmRaw);
+                        yy = Integer.parseInt(yyRaw);
+                    } catch (Exception e) {
+                        Toast.makeText(this, "Vui lòng nhập tháng/năm hợp lệ", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    if (mm < 1 || mm > 12) {
+                        Toast.makeText(this, "Tháng hết hạn không hợp lệ", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    int currentYear = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR);
+                    if (yy < currentYear) {
+                        Toast.makeText(this, "Năm hết hạn không hợp lệ", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    if (cvv.isEmpty() || cvv.length() < 3) {
+                        Toast.makeText(this, "Vui lòng nhập CVV hợp lệ", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+
+                    RefundOrderRequest.VisaInfo visaInfo = new RefundOrderRequest.VisaInfo(soThe, tenChuThe, mm, yy, cvv);
+                    requestRefund(orderId, reason, visaInfo, dialog);
+                });
+            }
+        });
+
+        dialog.show();
+    }
+
+    private void requestRefund(String orderId, String reason, RefundOrderRequest.VisaInfo visaInfo, AlertDialog dialog) {
+        if (reason == null || reason.trim().isEmpty()) {
+            Toast.makeText(this, "Vui lòng nhập lý do", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        OrderService service = ApiClient.createService(this, OrderService.class);
+        service.hoanDon(orderId, new RefundOrderRequest(reason.trim(), visaInfo)).enqueue(new Callback<JsonObject>() {
+            @Override
+            public void onResponse(Call<JsonObject> call, Response<JsonObject> response) {
+                if (!response.isSuccessful()) {
+                    String msg = extractErrorMessage(response);
+                    String lower = msg == null ? "" : msg.toLowerCase();
+                    if (lower.contains("can nhap") && lower.contains("visa") && (lower.contains("hoan") || lower.contains("refund"))) {
+                        markLocalRefundRequested(orderId, reason);
+                        Toast.makeText(OrdersActivity.this, "Đã gửi yêu cầu hoàn đơn, vui lòng chờ admin xử lý", Toast.LENGTH_SHORT).show();
+                        if (dialog != null) dialog.dismiss();
+                        loadOrders();
+                        return;
+                    }
+                    Toast.makeText(OrdersActivity.this, msg.isEmpty() ? ("Hoàn đơn thất bại: HTTP " + response.code()) : msg, Toast.LENGTH_SHORT).show();
+                    return;
+                }
+
+                markLocalRefundRequested(orderId, reason);
+                Toast.makeText(OrdersActivity.this, "Đã gửi yêu cầu hoàn đơn, vui lòng chờ admin xử lý", Toast.LENGTH_SHORT).show();
                 if (dialog != null) dialog.dismiss();
                 loadOrders();
             }
@@ -332,6 +792,8 @@ public class OrdersActivity extends AppCompatActivity {
                 return "Chờ xác nhận";
             case "THANH_CONG":
                 return "Thành công";
+            case "CHO_XU_LY_HOAN":
+                return "Chờ xử lý hoàn";
             case "HUY":
                 return "Đã hủy";
             case "HOAN_DON":
