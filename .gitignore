@@ -1,4 +1,16 @@
-# env
+# Node
+node_modules/
 .env
 .env.*
-node_modules
+
+# Build
+dist/
+build/
+
+# Android / IDE
+.idea/
+.gradle/
+local.properties
+.externalNativeBuild/
+.cxx/
+captures/
