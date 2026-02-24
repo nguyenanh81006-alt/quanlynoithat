@@ -2,6 +2,18 @@ const mongoose = require('mongoose');
 const GioHang = require('../models/GioHang');
 const SanPham = require('../models/SanPham');
 
+function pickCover(sp) {
+  const cover = sp?.hinh_dai_dien;
+  if (typeof cover === 'string' && cover.trim() !== '') {
+    return cover;
+  }
+  const arr = sp?.hinh_anh;
+  if (Array.isArray(arr) && arr.length > 0 && typeof arr[0] === 'string') {
+    return arr[0];
+  }
+  return '';
+}
+
 function tinhTongTien(danhSach) {
   return danhSach.reduce((sum, item) => sum + item.so_luong * item.don_gia, 0);
 }
@@ -26,7 +38,7 @@ async function xemGioHang(req, res, next) {
       itemId: item._id,
       sanPhamId: item.san_pham_id?._id || item.san_pham_id,
       tenSanPham: item.san_pham_id?.ten,
-      hinhDaiDien: item.san_pham_id?.hinh_dai_dien,
+      hinhDaiDien: pickCover(item.san_pham_id),
       soLuong: item.so_luong,
       donGia: item.don_gia,
       thanhTien: item.so_luong * item.don_gia,

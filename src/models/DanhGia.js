@@ -7,6 +7,11 @@ const DanhGiaSchema = new mongoose.Schema(
       ref: 'SanPham',
       required: true,
     },
+    don_hang_id: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'DonHang',
+      required: true,
+    },
     nguoi_dung_id: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'NguoiDung',

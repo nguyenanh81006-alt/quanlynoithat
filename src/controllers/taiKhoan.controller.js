@@ -31,6 +31,7 @@ async function dangKy(req, res, next) {
       hoTen: user.ho_ten,
       email: user.email,
       soDienThoai: user.so_dien_thoai,
+      imgUrl: user.img_url || '',
       vaiTro: user.vai_tro,
     });
   } catch (err) {
@@ -47,7 +48,7 @@ async function capNhatTaiKhoan(req, res, next) {
       return res.status(401).json({ message: 'Chua dang nhap' });
     }
 
-    const { hoTen, soDienThoai, diaChi } = req.body;
+    const { hoTen, soDienThoai, diaChi, imgUrl } = req.body;
 
     const user = await NguoiDung.findById(current._id);
     if (!user) {
@@ -63,6 +64,9 @@ async function capNhatTaiKhoan(req, res, next) {
     if (typeof diaChi === 'string') {
       user.dia_chi = diaChi.trim();
     }
+    if (typeof imgUrl === 'string') {
+      user.img_url = imgUrl.trim();
+    }
     user.ngay_cap_nhat = new Date();
 
     await user.save();
@@ -73,6 +77,7 @@ async function capNhatTaiKhoan(req, res, next) {
       email: user.email,
       soDienThoai: user.so_dien_thoai,
       diaChi: user.dia_chi || '',
+      imgUrl: user.img_url || '',
       vaiTro: user.vai_tro,
     });
   } catch (err) {
@@ -158,6 +163,7 @@ async function dangNhap(req, res, next) {
         email: user.email,
         soDienThoai: user.so_dien_thoai,
         diaChi: user.dia_chi || '',
+        imgUrl: user.img_url || '',
         vaiTro: user.vai_tro,
       },
     });
@@ -190,6 +196,7 @@ async function thongTinTaiKhoan(req, res, next) {
       email: user.email,
       soDienThoai: user.so_dien_thoai,
       diaChi: user.dia_chi || '',
+      imgUrl: user.img_url || '',
       vaiTro: user.vai_tro,
     });
   } catch (err) {

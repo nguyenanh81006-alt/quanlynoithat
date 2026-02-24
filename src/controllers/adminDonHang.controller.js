@@ -3,6 +3,18 @@ const DonHang = require('../models/DonHang');
 const ThanhToan = require('../models/ThanhToan');
 const SanPham = require('../models/SanPham');
 
+function pickCover(sp) {
+  const cover = sp?.hinh_dai_dien;
+  if (typeof cover === 'string' && cover.trim() !== '') {
+    return cover;
+  }
+  const arr = sp?.hinh_anh;
+  if (Array.isArray(arr) && arr.length > 0 && typeof arr[0] === 'string') {
+    return arr[0];
+  }
+  return '';
+}
+
 // GET /admin/don-hang?trangThai=&tuNgay=&denNgay=&tuKhoa=&phuongThuc=&trangThaiThanhToan=&danhMucId=
 async function danhSachDonHang(req, res, next) {
   try {
@@ -109,6 +121,9 @@ async function danhSachDonHang(req, res, next) {
           trangThaiDonHang: d.trang_thai_don_hang,
           trangThaiThanhToan: d.trang_thai_thanh_toan,
           phuongThucThanhToan: d.phuong_thuc_thanh_toan,
+          lyDoHuy: d.ly_do_huy || null,
+          lyDoHoan: d.ly_do_hoan || null,
+          loiNhanAdminHoan: d.loi_nhan_admin_hoan || null,
           ngayTao: d.ngay_tao,
           muaHang,
         };
@@ -154,9 +169,14 @@ async function chiTietDonHangAdmin(req, res, next) {
       trangThaiThanhToan: donHang.trang_thai_thanh_toan,
       tongTien: donHang.tong_tien,
       ngayTao: donHang.ngay_tao,
+      lyDoHuy: donHang.ly_do_huy || null,
+      lyDoHoan: donHang.ly_do_hoan || null,
+      loiNhanAdminHoan: donHang.loi_nhan_admin_hoan || null,
       items: donHang.items.map((it) => ({
         sanPhamId: it.san_pham_id?._id || it.san_pham_id,
         tenSanPham: it.san_pham_id?.ten,
+        hinhDaiDien: pickCover(it.san_pham_id),
+        hinhAnh: it.san_pham_id?.hinh_anh || [],
         soLuong: it.so_luong,
         donGia: it.don_gia,
       })),
@@ -210,7 +230,7 @@ async function capNhatTrangThaiDonHang(req, res, next) {
 async function hoanDon(req, res, next) {
   try {
     const { orderId } = req.params;
-    const { lyDo } = req.body;
+    const { loiNhanAdmin } = req.body;
 
     if (!mongoose.isValidObjectId(orderId)) {
       return res.status(400).json({ message: 'orderId khong hop le' });
@@ -221,8 +241,22 @@ async function hoanDon(req, res, next) {
       return res.status(404).json({ message: 'Khong tim thay don hang' });
     }
 
+    if (donHang.da_tru_kho) {
+      for (const it of donHang.items || []) {
+        const spId = it.san_pham_id;
+        const soLuong = it.so_luong || 0;
+        if (!spId || soLuong <= 0) continue;
+        await SanPham.updateOne(
+          { _id: spId },
+          { $inc: { da_ban: -soLuong }, $set: { ngay_cap_nhat: new Date() } }
+        );
+      }
+      donHang.da_tru_kho = false;
+    }
+
     // Đánh dấu đơn bị hoàn
     donHang.trang_thai_don_hang = 'HOAN_DON';
+    donHang.loi_nhan_admin_hoan = loiNhanAdmin || donHang.loi_nhan_admin_hoan || '';
 
     // Nếu chưa thanh toán: chỉ đổi trạng thái đơn hàng
     if (donHang.trang_thai_thanh_toan === 'CHUA_THANH_TOAN') {
@@ -255,7 +289,7 @@ async function hoanDon(req, res, next) {
 
     res.json({
       message: 'Da hoan don va hoan tien (neu co)',
-      lyDo: lyDo || null,
+      lyDo: donHang.ly_do_hoan || null,
     });
   } catch (err) {
     next(err);

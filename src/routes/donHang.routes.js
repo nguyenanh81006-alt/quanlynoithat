@@ -5,6 +5,7 @@ const {
   chiTietDonHang,
   huyDonHang,
   xacNhanDaNhan,
+  hoanDonKhach,
 } = require('../controllers/donHang.controller');
 const { requireAuth } = require('../middleware/auth');
 
@@ -21,6 +22,9 @@ router.get('/:orderId', requireAuth, chiTietDonHang);
 
 // Hủy đơn hàng
 router.post('/:orderId/huy', requireAuth, huyDonHang);
+
+// Hoàn đơn (khach yeu cau hoan don da thanh toan VISA, trang thai THANH_CONG)
+router.post('/:orderId/hoan', requireAuth, hoanDonKhach);
 
 // Khách xác nhận đã nhận hàng
 router.post('/:orderId/xac-nhan-da-nhan', requireAuth, xacNhanDaNhan);

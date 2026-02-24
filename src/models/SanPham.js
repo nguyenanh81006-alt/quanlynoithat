@@ -20,6 +20,7 @@ const SanPhamSchema = new mongoose.Schema(
     hinh_anh: [{ type: String }],
     hinh_dai_dien: { type: String },
     ton_kho: { type: Number, default: 0 },
+    da_ban: { type: Number, default: 0 },
     trang_thai: { type: Number, default: 1 },
     ngay_tao: { type: Date, default: Date.now },
     ngay_cap_nhat: { type: Date, default: Date.now },

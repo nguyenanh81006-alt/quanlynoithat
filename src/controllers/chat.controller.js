@@ -1,5 +1,20 @@
 const mongoose = require('mongoose');
 const Chat = require('../models/Chat');
+const NguoiDung = require('../models/NguoiDung');
+
+const AUTO_REPLY_TEXT =
+  'Đã nhận tin nhắn khi nào online mình sẽ trả lời !\n*Đây là tin nhắn tự động.';
+
+function pickNoiDung(body) {
+  if (!body) return '';
+  const candidates = [body.noiDung, body.noi_dung, body.message, body.text, body.content];
+  for (const v of candidates) {
+    if (typeof v === 'string' && v.trim() !== '') {
+      return v.trim();
+    }
+  }
+  return '';
+}
 
 // POST /chat
 // Tạo cuộc chat mới (khách hàng chủ động hỏi)
@@ -7,10 +22,10 @@ const Chat = require('../models/Chat');
 async function taoChat(req, res, next) {
   try {
     const userId = req.user.id;
-    const { noiDung } = req.body;
+    const noiDung = pickNoiDung(req.body);
 
-    if (!noiDung || !noiDung.trim()) {
-      return res.status(400).json({ message: 'noiDung la bat buoc' });
+    if (!noiDung) {
+      return res.status(400).json({ message: 'noiDung (hoac message/text) la bat buoc' });
     }
 
     const chat = await Chat.create({
@@ -20,10 +35,22 @@ async function taoChat(req, res, next) {
         {
           nguoi_gui_id: userId,
           vai_tro: 'KHACH_HANG',
-          noi_dung: noiDung.trim(),
+          noi_dung: noiDung,
         },
       ],
     });
+
+    const admin = await NguoiDung.findOne({ vai_tro: 'ADMIN' }).select('_id').lean();
+    if (admin && admin._id) {
+      chat.tin_nhan.push({
+        nguoi_gui_id: admin._id,
+        vai_tro: 'ADMIN',
+        noi_dung: AUTO_REPLY_TEXT,
+        thoi_gian: new Date(),
+      });
+      chat.ngay_cap_nhat = new Date();
+      await chat.save();
+    }
 
     res.status(201).json({
       id: chat._id,
@@ -70,10 +97,10 @@ async function guiTinNhan(req, res, next) {
   try {
     const userId = req.user.id;
     const { chatId } = req.params;
-    const { noiDung } = req.body;
+    const noiDung = pickNoiDung(req.body);
 
-    if (!noiDung || !noiDung.trim()) {
-      return res.status(400).json({ message: 'noiDung la bat buoc' });
+    if (!noiDung) {
+      return res.status(400).json({ message: 'noiDung (hoac message/text) la bat buoc' });
     }
 
     if (!mongoose.isValidObjectId(chatId)) {
@@ -92,9 +119,30 @@ async function guiTinNhan(req, res, next) {
     chat.tin_nhan.push({
       nguoi_gui_id: userId,
       vai_tro: 'KHACH_HANG',
-      noi_dung: noiDung.trim(),
+      noi_dung: noiDung,
       thoi_gian: new Date(),
     });
+
+    const now = Date.now();
+    const lastAuto = Array.isArray(chat.tin_nhan)
+      ? [...chat.tin_nhan]
+          .reverse()
+          .find((m) => m && m.vai_tro === 'ADMIN' && m.noi_dung === AUTO_REPLY_TEXT)
+      : null;
+    const lastAutoTime = lastAuto && lastAuto.thoi_gian ? new Date(lastAuto.thoi_gian).getTime() : 0;
+    const shouldAutoReply = !lastAutoTime || now - lastAutoTime > 5 * 60 * 1000;
+
+    if (shouldAutoReply) {
+      const admin = await NguoiDung.findOne({ vai_tro: 'ADMIN' }).select('_id').lean();
+      if (admin && admin._id) {
+        chat.tin_nhan.push({
+          nguoi_gui_id: admin._id,
+          vai_tro: 'ADMIN',
+          noi_dung: AUTO_REPLY_TEXT,
+          thoi_gian: new Date(),
+        });
+      }
+    }
     chat.ngay_cap_nhat = new Date();
 
     await chat.save();
