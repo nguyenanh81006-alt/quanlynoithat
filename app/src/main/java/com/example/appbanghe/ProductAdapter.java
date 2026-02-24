@@ -1,6 +1,8 @@
 package com.example.appbanghe;
 
 import android.content.Context;
+import android.graphics.drawable.Drawable;
+import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -12,6 +14,14 @@ import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.bumptech.glide.Glide;
+import com.bumptech.glide.load.DataSource;
+import com.bumptech.glide.load.engine.GlideException;
+import com.bumptech.glide.load.engine.DiskCacheStrategy;
+import com.bumptech.glide.load.resource.bitmap.DownsampleStrategy;
+import com.bumptech.glide.load.DecodeFormat;
+import com.bumptech.glide.request.RequestListener;
+import com.bumptech.glide.request.target.Target;
+import com.example.appbanghe.network.ApiConfig;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
@@ -87,9 +97,33 @@ public class ProductAdapter extends RecyclerView.Adapter<ProductAdapter.VH> {
         if (imageUrl == null || imageUrl.trim().isEmpty()) {
             imageUrl = getString(item, "image");
         }
+        if (imageUrl == null || imageUrl.trim().isEmpty()) {
+            imageUrl = getString(item, "hinh_dai_dien");
+        }
+
+        imageUrl = ApiConfig.resolveUrl(imageUrl);
 
         Glide.with(context)
                 .load(imageUrl)
+                .placeholder(android.R.drawable.ic_menu_gallery)
+                .error(android.R.drawable.ic_menu_report_image)
+                .diskCacheStrategy(DiskCacheStrategy.AUTOMATIC)
+                .format(DecodeFormat.PREFER_RGB_565)
+                .downsample(DownsampleStrategy.CENTER_INSIDE)
+                .thumbnail(0.25f)
+                .override(360, 360)
+                .listener(new RequestListener<Drawable>() {
+                    @Override
+                    public boolean onLoadFailed(GlideException e, Object model, Target<Drawable> target, boolean isFirstResource) {
+                        Log.e("GlideImage", "ProductAdapter load failed: " + String.valueOf(model), e);
+                        return false;
+                    }
+
+                    @Override
+                    public boolean onResourceReady(Drawable resource, Object model, Target<Drawable> target, DataSource dataSource, boolean isFirstResource) {
+                        return false;
+                    }
+                })
                 .centerCrop()
                 .into(holder.img);
 

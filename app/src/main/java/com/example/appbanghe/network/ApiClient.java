@@ -42,7 +42,7 @@ public final class ApiClient {
         cookieManager.setCookiePolicy(CookiePolicy.ACCEPT_ALL);
 
         HttpLoggingInterceptor logging = new HttpLoggingInterceptor();
-        logging.setLevel(HttpLoggingInterceptor.Level.BODY);
+        logging.setLevel(HttpLoggingInterceptor.Level.BASIC);
 
         SessionManager sessionManager = new SessionManager(context);
 

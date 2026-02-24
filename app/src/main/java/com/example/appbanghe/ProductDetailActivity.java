@@ -1,6 +1,8 @@
 package com.example.appbanghe;
 
 import android.os.Bundle;
+import android.graphics.drawable.Drawable;
+import android.util.Log;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
@@ -18,7 +20,15 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.bumptech.glide.Glide;
+import com.bumptech.glide.load.DataSource;
+import com.bumptech.glide.load.engine.GlideException;
+import com.bumptech.glide.load.engine.DiskCacheStrategy;
+import com.bumptech.glide.load.resource.bitmap.DownsampleStrategy;
+import com.bumptech.glide.load.DecodeFormat;
+import com.bumptech.glide.request.RequestListener;
+import com.bumptech.glide.request.target.Target;
 import com.example.appbanghe.network.ApiClient;
+import com.example.appbanghe.network.ApiConfig;
 import com.example.appbanghe.network.dto.AddCartItemRequest;
 import com.example.appbanghe.network.dto.ReviewRequest;
 import com.example.appbanghe.network.services.CartService;
@@ -256,10 +266,10 @@ public class ProductDetailActivity extends AppCompatActivity {
             return;
         }
         if (avg == null || count == null) {
-            tvReviewSummary.setText("⭐ 0.0 (0 đánh giá)");
+            tvReviewSummary.setText(" 0.0 (0 đánh giá)");
             return;
         }
-        tvReviewSummary.setText("⭐ " + String.format(java.util.Locale.US, "%.1f", avg) + " (" + count + " đánh giá)");
+        tvReviewSummary.setText(" " + String.format(java.util.Locale.US, "%.1f", avg) + " (" + count + " đánh giá)");
     }
 
     private void setReviewList(JsonArray list) {
@@ -305,9 +315,30 @@ public class ProductDetailActivity extends AppCompatActivity {
             }
         }
 
+        imageUrl = ApiConfig.resolveUrl(imageUrl);
+
         if (img != null) {
             Glide.with(this)
                     .load(imageUrl)
+                    .placeholder(android.R.drawable.ic_menu_gallery)
+                    .error(android.R.drawable.ic_menu_report_image)
+                    .diskCacheStrategy(DiskCacheStrategy.AUTOMATIC)
+                    .format(DecodeFormat.PREFER_RGB_565)
+                    .downsample(DownsampleStrategy.CENTER_INSIDE)
+                    .thumbnail(0.25f)
+                    .override(720, 720)
+                    .listener(new RequestListener<Drawable>() {
+                        @Override
+                        public boolean onLoadFailed(GlideException e, Object model, Target<Drawable> target, boolean isFirstResource) {
+                            Log.e("GlideImage", "ProductDetail load failed: " + String.valueOf(model), e);
+                            return false;
+                        }
+
+                        @Override
+                        public boolean onResourceReady(Drawable resource, Object model, Target<Drawable> target, DataSource dataSource, boolean isFirstResource) {
+                            return false;
+                        }
+                    })
                     .centerCrop()
                     .into(img);
         }

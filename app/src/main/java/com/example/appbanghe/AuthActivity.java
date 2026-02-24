@@ -19,7 +19,11 @@ import com.example.appbanghe.network.dto.RegisterRequest;
 import com.example.appbanghe.network.services.AccountService;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 
+import java.io.IOException;
+
+import okhttp3.ResponseBody;
 import retrofit2.Call;
 import retrofit2.Callback;
 import retrofit2.Response;
@@ -237,7 +241,22 @@ public class AuthActivity extends AppCompatActivity {
             @Override
             public void onResponse(Call<JsonObject> call, Response<JsonObject> response) {
                 if (!response.isSuccessful()) {
-                    Toast.makeText(AuthActivity.this, "Đăng ký thất bại: HTTP " + response.code(), Toast.LENGTH_SHORT).show();
+                    String serverMessage = extractErrorMessage(response);
+
+                    if (response.code() == 409) {
+                        if (emailInput != null) {
+                            emailInput.setError(serverMessage != null ? serverMessage : "Email đã tồn tại");
+                            emailInput.requestFocus();
+                        }
+                        Toast.makeText(AuthActivity.this, serverMessage != null ? serverMessage : "Email đã tồn tại", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+
+                    Toast.makeText(
+                            AuthActivity.this,
+                            (serverMessage != null ? serverMessage : "Đăng ký thất bại") + ": HTTP " + response.code(),
+                            Toast.LENGTH_SHORT
+                    ).show();
                     return;
                 }
 
@@ -254,6 +273,36 @@ public class AuthActivity extends AppCompatActivity {
             }
         });
     }
+
+     private String extractErrorMessage(Response<?> response) {
+         if (response == null) {
+             return null;
+         }
+
+         ResponseBody errorBody = response.errorBody();
+         if (errorBody == null) {
+             return null;
+         }
+
+         try {
+             String raw = errorBody.string();
+             if (raw == null || raw.trim().isEmpty()) {
+                 return null;
+             }
+
+             JsonObject obj = JsonParser.parseString(raw).getAsJsonObject();
+             if (obj.has("message") && !obj.get("message").isJsonNull()) {
+                 String msg = obj.get("message").getAsString();
+                 return msg == null || msg.trim().isEmpty() ? null : msg;
+             }
+         } catch (IOException ignored) {
+             return null;
+         } catch (Exception ignored) {
+             return null;
+         }
+
+         return null;
+     }
 
     private void doLogin() {
         String email = emailInput == null ? "" : String.valueOf(emailInput.getText()).trim();
