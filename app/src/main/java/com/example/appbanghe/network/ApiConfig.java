@@ -4,5 +4,5 @@ public final class ApiConfig {
     private ApiConfig() {
     }
 
-    public static final String BASE_URL = "https://unfocused-braeden-overstale.ngrok-free.dev/";
+    public static final String BASE_URL = "http://10.0.2.2:4000/";
 }
